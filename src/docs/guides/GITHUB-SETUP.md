@@ -1,6 +1,6 @@
 # Git và GitHub — cập nhật Phase 02
 
-Kho đã duyệt: `https://github.com/mrh3llo/hdv-movie-booking.git`. Thư mục hiện có `.git`, nhánh `main` chưa có commit và `origin` đúng địa chỉ. Không tạo kho mới.
+Kho đã duyệt: `https://github.com/mrh3llo/hdv-movie-booking.git`. Nhánh `main` có commit đầu `13d8737`; push thành công ngày 12/12/2026. Không tạo kho mới.
 
 Quyết định không dùng Git ở Phase 01 đã bị thay thế theo phê duyệt Phase 02. Bổ sung bằng chứng vào CIN-006, không tạo task khác.
 

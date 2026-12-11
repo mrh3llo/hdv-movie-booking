@@ -83,10 +83,10 @@ Không có task nào ở nhóm bắt buộc được đánh DONE chỉ từ cont
 
 Người dùng cần:
 
-1. Chạy lại các preflight Main trong PowerShell bình thường.
-2. Cung cấp session pooler/host pooler nếu cổng trực tiếp 5432 bị chặn; không thay project.
-3. Duyệt gói `UPDATE-MAIN.sql` sau khi agent sinh gói có SHA-256 và impacted records.
-4. Backup và chạy migration trong Supabase SQL Editor/connection quản trị.
-5. Cung cấp quyền push GitHub/Render/InfinityFree khi công việc đã sẵn sàng.
+1. Rotate DB password và Gmail refresh token đã từng xuất hiện trong transcript/terminal; cập nhật secret mới trên Render/hosting, không commit.
+2. Tạo Render Web Service theo repository/branch/Dockerfile trong guide; nhập DB/Gmail/FRONTEND environment variables.
+3. Sau API Render hoạt động, cấu hình URL thực tại `src/frontend/htdocs/config/app.php` hoặc API_BASE_URL.
+4. Upload nguyên `src/frontend/htdocs/` lên InfinityFree.
+5. Chạy toàn bộ workflow công khai và đối chiếu Gmail Sent/Inbox.
 
 Không ghi hosted verification thành PASS cho tới khi có URL công khai, health/API/Main/Gmail/E2E thực tế.

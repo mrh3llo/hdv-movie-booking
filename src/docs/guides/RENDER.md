@@ -1,8 +1,23 @@
 # Chuẩn bị backend Render — chưa triển khai
 
-Kiến trúc đã duyệt: PHP RESTful API chạy Docker trên Render; chỉ Supabase Main hiện hữu. Dockerfile/Apache config đã chuẩn bị cho cloud-side build, chưa build/deploy thật. Không yêu cầu Docker Desktop hoặc database khác để phát triển/test. Deploy thuộc CIN-043–045 Phase 06.
+Kiến trúc đã duyệt: PHP RESTful API chạy Docker trên Render; chỉ Supabase Main hiện hữu. Dockerfile/Apache config đã chuẩn bị cho cloud-side build, chưa build/deploy thật. Repository đã push nhánh `main` commit `13d8737`. Deploy thuộc CIN-043–045 Phase 06.
 
 Runtime cần PHP 8.2 và pdo_pgsql, curl, mbstring, openssl, json. Document root duy nhất là `src/backend/public`; hỗ trợ rewrite và chuyển tiếp Authorization tới PHP. HTTP service lắng nghe cổng Render cấp, health check `/health`. Không chạy `php -S` làm production server. Cài dependency reproducible từ `composer.lock`, không copy vendor local hay `.env` vào image; `.dockerignore` đã chuẩn bị.
+
+## Giá trị tạo Web Service
+
+| Mục | Giá trị |
+|---|---|
+| Repository | `mrh3llo/hdv-movie-booking` |
+| Branch | `main` |
+| Root Directory | để trống |
+| Runtime | Docker |
+| Dockerfile Path | `Dockerfile` |
+| Docker Build Context | `.` |
+| Health Check Path | `/health` |
+| Public API URL | Render sẽ cấp, ví dụ `https://hdv-movie-booking.onrender.com` |
+
+Render không chạy migrations hoặc seed lúc boot. Main đã freeze và seed ngoài boot.
 
 Biến môi trường phải đặt riêng trong Render, không điền giá trị thật vào tài liệu:
 

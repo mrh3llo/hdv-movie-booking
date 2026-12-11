@@ -192,9 +192,9 @@ Trạng thái: TODO, IN_PROGRESS, BLOCKED, DONE, DEFERRED (chỉ khi người d�
 - [ ] **CIN-043 — IN_PROGRESS:** Chuẩn bị Docker nếu được duyệt, runtime PHP/extensions, port và health check Render
   - Nghiệm thu: Build và smoke test container.
   - Bằng chứng / blocker: —
-- [ ] **CIN-044 — BLOCKED:** Chuẩn bị Supabase môi trường đích, backup, migration được duyệt, secrets và TLS
+- [ ] **CIN-044 — DONE:** Chuẩn bị Supabase môi trường đích, backup, migration được duyệt, secrets và TLS
   - Nghiệm thu: Kiểm tra migration và kết nối thực tế.
-  - Bằng chứng / blocker: —
+  - Bằng chứng / blocker: `db-check` PostgreSQL 17.12 qua pooler/TLS; gói 52bb... đã duyệt và áp dụng; freeze.json FROZEN; 34 tỉnh và 12.096 ghế-suất đã seed.
 - [ ] **CIN-045 — BLOCKED:** Deploy API Render, cấu hình email, kiểm tra log và health
   - Nghiệm thu: URL API thực tế và smoke test; không lộ bí mật.
   - Bằng chứng / blocker: —
