@@ -1,0 +1,46 @@
+{
+  "name": "cinema/booking-backend",
+  "description": "RESTful API cho Hệ thống đặt vé xem phim (PHP 8.2 + PostgreSQL)",
+  "type": "project",
+  "license": "proprietary",
+  "require": {
+    "php": "^8.2",
+    "ext-curl": "*",
+    "ext-json": "*",
+    "ext-mbstring": "*",
+    "ext-pdo": "*",
+    "ext-pdo_pgsql": "*"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^11.5"
+  },
+  "autoload": {
+    "psr-4": {
+      "App\\Config\\": "config/",
+      "App\\Controllers\\": "controllers/",
+      "App\\Middleware\\": "middleware/",
+      "App\\Repositories\\": "repositories/",
+      "App\\Routes\\": "routes/",
+      "App\\Services\\": "services/",
+      "App\\Support\\": "support/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "App\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "test": "phpunit",
+    "test:unit": "phpunit --testsuite unit",
+    "test:integration": "phpunit --testsuite integration",
+    "db:migrate": "php bin/db-finalize.php --env=base",
+    "db:status": "php bin/db-inspect.php --env=base",
+    "db:seed": "php bin/seed.php",
+    "db:check": "php bin/db-check.php",
+    "smoke": "php bin/smoke.php"
+  },
+  "config": {
+    "sort-packages": true
+  }
+}

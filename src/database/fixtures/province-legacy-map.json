@@ -1,0 +1,17 @@
+{
+  "HCM": {
+    "externalCode": "79",
+    "name": "Thành phố Hồ Chí Minh",
+    "note": "Giữ mã nội bộ HCM; mã hành chính v2 là 79."
+  },
+  "HN": {
+    "externalCode": "1",
+    "name": "Thành phố Hà Nội",
+    "note": "Giữ mã nội bộ HN; mã hành chính v2 là 1."
+  },
+  "DN": {
+    "externalCode": "48",
+    "name": "Thành phố Đà Nẵng",
+    "note": "Giữ mã nội bộ DN; mã hành chính v2 là 48."
+  }
+}

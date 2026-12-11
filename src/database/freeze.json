@@ -1,0 +1,9 @@
+{
+    "status": "FROZEN",
+    "version": "006_mvp_simplified",
+    "sourceSha256": "35b1460fd3f192ef2b2f8bd6ae07341f86e921f10e0374920cb3c90e02994f32",
+    "identitySha256": "876b56cc0bcc8d95bbc5796373838eb6b34870bb67ff7013800001d4c29108bc",
+    "deployedSha256": "53466f87299014e68f591aeafe4a29719ee599206a36ac07a49e7fe8fe290cd8",
+    "approvedReviewSha256": "52bb01e0a4da843928c983312a9588036b3a6947283bfeadc6719466f56bab15",
+    "verifiedAt": "2026-12-11T19:07:46+00:00"
+}

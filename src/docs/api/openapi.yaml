@@ -1,0 +1,2085 @@
+openapi: 3.0.3
+info:
+  title: Movie Ticket Booking API
+  version: 0.2.0
+  description: |
+    Hợp đồng RESTful API phiên bản đầu (CIN-004) cho hệ thống đặt vé xem phim.
+    Base path khi triển khai: `/api/v1`. Health check: `/health`.
+    Quy ước nghiệp vụ và ma trận quyền: `src/docs/api/API-CONTRACT.md`.
+servers:
+  - url: http://127.0.0.1:8080/api/v1
+    description: Local
+  - url: https://api.example.com/api/v1
+    description: Render (placeholder, cập nhật sau khi deploy)
+tags:
+  - name: Public
+  - name: Auth
+  - name: Account
+  - name: Booking
+  - name: Admin
+security:
+  - bearerAuth: []
+
+paths:
+  /health:
+    servers:
+      - url: http://127.0.0.1:8080
+        description: Local (không gắn /api/v1)
+      - url: https://api.example.com
+        description: Render (placeholder)
+    get:
+      tags: [Public]
+      summary: Trạng thái dịch vụ
+      security: []
+      responses:
+        '200':
+          description: Dịch vụ và CSDL hoạt động
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      status: { type: string, example: ok }
+                      database: { type: string, example: ok }
+                      time: { type: string, format: date-time }
+        '503':
+          description: CSDL không kết nối được
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /movies:
+    get:
+      tags: [Public]
+      summary: Danh sách phim đã công bố
+      security: []
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [COMING_SOON, NOW_SHOWING, ENDED] } }
+        - { name: q, in: query, schema: { type: string, maxLength: 120 } }
+        - { name: genre, in: query, schema: { type: string }, description: Slug thể loại }
+        - { name: format, in: query, schema: { type: string, enum: [2D, 3D, IMAX, 4DX] } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - { name: sort, in: query, schema: { type: string, example: '-releaseDate' } }
+      responses:
+        '200':
+          description: Danh sách phim
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Movie' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /movies/{movieId}:
+    get:
+      tags: [Public]
+      summary: Chi tiết phim
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/MovieId'
+      responses:
+        '200':
+          description: Chi tiết phim
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Movie' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /genres:
+    get:
+      tags: [Public]
+      summary: Danh sách thể loại
+      security: []
+      responses:
+        '200':
+          description: Thể loại
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Genre' }
+
+  /provinces:
+    get:
+      tags: [Public]
+      summary: Tỉnh/thành đang hoạt động
+      security: []
+      responses:
+        '200':
+          description: Tỉnh/thành
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Province' }
+
+  /cinemas:
+    get:
+      tags: [Public]
+      summary: Rạp theo tỉnh
+      security: []
+      parameters:
+        - { name: provinceId, in: query, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Danh sách rạp
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Cinema' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /cinemas/{cinemaId}:
+    get:
+      tags: [Public]
+      summary: Chi tiết rạp
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CinemaId'
+      responses:
+        '200':
+          description: Chi tiết rạp
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Cinema' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /cinemas/{cinemaId}/movies:
+    get:
+      tags: [Public]
+      summary: Phim có suất chiếu tại rạp theo ngày
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CinemaId'
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Phim và suất
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        movie: { $ref: '#/components/schemas/Movie' }
+                        screenings:
+                          type: array
+                          items: { $ref: '#/components/schemas/ScreeningSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /screenings:
+    get:
+      tags: [Public]
+      summary: Suất chiếu đang mở bán
+      security: []
+      parameters:
+        - { name: movieId, in: query, schema: { type: string, format: uuid } }
+        - { name: cinemaId, in: query, schema: { type: string, format: uuid } }
+        - { name: date, in: query, schema: { type: string, format: date } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Danh sách suất
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ScreeningSummary' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /screenings/{screeningId}:
+    get:
+      tags: [Public]
+      summary: Chi tiết suất chiếu
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ScreeningId'
+      responses:
+        '200':
+          description: Chi tiết suất
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ScreeningSummary' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /screenings/{screeningId}/seats:
+    get:
+      tags: [Public]
+      summary: Sơ đồ ghế và trạng thái hiệu lực
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ScreeningId'
+      responses:
+        '200':
+          description: Sơ đồ ghế
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/SeatMap' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /cinema-policies:
+    get:
+      tags: [Public]
+      summary: Quy định đã công bố
+      security: []
+      responses:
+        '200':
+          description: Danh sách quy định
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Policy' }
+
+  /cinema-policies/{slug}:
+    get:
+      tags: [Public]
+      summary: Chi tiết quy định
+      security: []
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Quy định
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Policy' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Đăng ký tài khoản
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterInput' }
+      responses:
+        '201':
+          description: Đã tạo tài khoản, đã gửi email xác minh
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/UserSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409':
+          description: Email đã tồn tại
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/email-verifications:
+    post:
+      tags: [Auth]
+      summary: Xác minh email bằng token một lần
+      description: Token dùng một lần; xác minh email mới thu hồi phiên và token khôi phục cũ.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, minLength: 20 }
+      responses:
+        '200':
+          description: Đã xác minh
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      emailVerified: { type: boolean, example: true }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '409':
+          description: Email mới đã được tài khoản khác sử dụng
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Đăng nhập
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginInput' }
+      responses:
+        '200':
+          description: Phiên đăng nhập mới
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/AuthSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/email-verification-requests:
+    post:
+      tags: [Auth]
+      summary: Gửi lại xác minh email, có giới hạn tần suất
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '202':
+          description: Nếu email cần xác minh, hướng dẫn đã được gửi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Đăng xuất, thu hồi token hiện tại
+      responses:
+        '204': { description: Đã thu hồi }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/password-reset-requests:
+    post:
+      tags: [Auth]
+      summary: Yêu cầu khôi phục mật khẩu
+      description: Luôn trả 202 dù email có tồn tại hay không (chống dò tài khoản).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '202':
+          description: Đã tiếp nhận
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message: { type: string, example: "Nếu email tồn tại, hướng dẫn đã được gửi." }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/password-resets:
+    post:
+      tags: [Auth]
+      summary: Đặt lại mật khẩu bằng token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, newPassword]
+              properties:
+                token: { type: string, minLength: 20 }
+                newPassword: { type: string, minLength: 8, maxLength: 72 }
+      responses:
+        '204': { description: "Đã đặt lại, token cũ bị thu hồi" }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /me:
+    get:
+      tags: [Account]
+      summary: Hồ sơ hiện tại
+      responses:
+        '200':
+          description: Hồ sơ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/UserSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [Account]
+      summary: Cập nhật hồ sơ
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName: { type: string, minLength: 1, maxLength: 120 }
+                phone: { type: string, pattern: '^[0-9]{9,15}$' }
+                email: { type: string, format: email }
+      responses:
+        '200':
+          description: Hồ sơ sau cập nhật
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/UserSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409':
+          description: Email mới đã được dùng
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /me/password-changes:
+    post:
+      tags: [Account]
+      summary: Đổi mật khẩu
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string, minLength: 8, maxLength: 72 }
+                newPassword: { type: string, minLength: 8, maxLength: 72 }
+      responses:
+        '204': { description: "Đã đổi, các token khác bị thu hồi" }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /seat-holds:
+    post:
+      tags: [Booking]
+      summary: Giữ ghế nguyên tử
+      description: Nếu một ghế không còn khả dụng, không giữ bất kỳ ghế nào (409).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateSeatHoldInput' }
+      responses:
+        '201':
+          description: Đã giữ ghế
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/SeatHold' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Ghế đã bị giữ hoặc bán
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /seat-holds/{holdId}:
+    get:
+      tags: [Booking]
+      summary: Trạng thái lượt giữ
+      parameters:
+        - $ref: '#/components/parameters/HoldId'
+      responses:
+        '200':
+          description: Lượt giữ
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/SeatHold' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Booking]
+      summary: Giải phóng ghế của lượt giữ
+      parameters:
+        - $ref: '#/components/parameters/HoldId'
+      responses:
+        '204': { description: Đã giải phóng }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Lượt giữ đã chuyển thành đơn
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /bookings:
+    post:
+      tags: [Booking]
+      summary: Tạo đơn từ lượt giữ
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateBookingInput' }
+      responses:
+        '201':
+          description: Đơn mới
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Booking' }
+        '200':
+          description: Đơn đã tồn tại cho lượt giữ này (gọi lặp)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Booking' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    get:
+      tags: [Booking]
+      summary: Lịch sử đơn của tôi
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [PENDING_PAYMENT, CONFIRMED, FAILED, EXPIRED, CANCELLED] } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Danh sách đơn
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Booking' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /bookings/{bookingId}:
+    get:
+      tags: [Booking]
+      summary: Chi tiết đơn của tôi
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      responses:
+        '200':
+          description: Chi tiết đơn
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Booking' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /bookings/{bookingId}/payments:
+    post:
+      tags: [Booking]
+      summary: Khởi tạo thanh toán (mô phỏng ở P1)
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 80 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [method]
+              properties:
+                method: { type: string, enum: [SIMULATED] }
+                simulateOutcome: { type: string, enum: [SUCCESS, FAILED], description: Chỉ dùng ở driver mô phỏng }
+      responses:
+        '201':
+          description: Đã xử lý thanh toán
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PaymentResult' }
+        '200':
+          description: Kết quả cũ cho cùng Idempotency-Key
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PaymentResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Thanh toán đang xử lý hoặc xung đột trạng thái
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  /payments/{paymentId}:
+    get:
+      tags: [Booking]
+      summary: Trạng thái thanh toán của tôi
+      parameters:
+        - $ref: '#/components/parameters/PaymentId'
+      responses:
+        '200':
+          description: Thanh toán
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PaymentResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /tickets:
+    get:
+      tags: [Booking]
+      summary: Vé của tôi
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [ISSUED, USED, EXPIRED, VOID] } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Danh sách vé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Ticket' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /tickets/{ticketId}:
+    get:
+      tags: [Booking]
+      summary: Chi tiết vé của tôi
+      parameters:
+        - $ref: '#/components/parameters/TicketId'
+      responses:
+        '200':
+          description: Vé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Ticket' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/movies:
+    get:
+      tags: [Admin]
+      summary: Danh sách phim (quản trị)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Danh sách
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Movie' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Admin]
+      summary: Tạo phim
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MovieInput' }
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Movie' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/movies/{movieId}:
+    get:
+      tags: [Admin]
+      summary: Chi tiết phim (quản trị)
+      parameters:
+        - $ref: '#/components/parameters/MovieId'
+      responses:
+        '200':
+          description: Phim
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Movie' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Admin]
+      summary: Cập nhật phim
+      parameters:
+        - $ref: '#/components/parameters/MovieId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MovieInput' }
+      responses:
+        '200':
+          description: Phim sau cập nhật
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Movie' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Admin]
+      summary: Ngừng công bố phim (xóa mềm)
+      parameters:
+        - $ref: '#/components/parameters/MovieId'
+      responses:
+        '204': { description: Đã ngừng công bố }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Phim còn suất chiếu hoạt động
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /admin/genres:
+    get:
+      tags: [Admin]
+      summary: Danh sách thể loại (quản trị)
+      responses:
+        '200':
+          description: Thể loại
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Genre' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Admin]
+      summary: Tạo thể loại
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GenreInput' }
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Genre' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/provinces:
+    get:
+      tags: [Admin]
+      summary: Danh sách tỉnh/thành (quản trị)
+      responses:
+        '200':
+          description: Tỉnh/thành
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Province' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Admin]
+      summary: Tạo tỉnh/thành
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProvinceInput' }
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Province' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/cinemas:
+    get:
+      tags: [Admin]
+      summary: Danh sách rạp (quản trị)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Rạp
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Cinema' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Admin]
+      summary: Tạo rạp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CinemaInput' }
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Cinema' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/cinemas/{cinemaId}:
+    get:
+      tags: [Admin]
+      summary: Chi tiết rạp (quản trị)
+      parameters:
+        - $ref: '#/components/parameters/CinemaId'
+      responses:
+        '200':
+          description: Rạp
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Cinema' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Admin]
+      summary: Cập nhật rạp
+      parameters:
+        - $ref: '#/components/parameters/CinemaId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CinemaInput' }
+      responses:
+        '200':
+          description: Rạp sau cập nhật
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Cinema' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/auditoriums:
+    get:
+      tags: [Admin]
+      summary: Danh sách phòng chiếu
+      parameters:
+        - { name: cinemaId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Phòng chiếu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Auditorium' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Admin]
+      summary: Tạo phòng chiếu
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuditoriumInput' }
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Auditorium' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/auditoriums/{auditoriumId}:
+    get:
+      tags: [Admin]
+      summary: Chi tiết phòng chiếu
+      parameters:
+        - $ref: '#/components/parameters/AuditoriumId'
+      responses:
+        '200':
+          description: Phòng chiếu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Auditorium' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Admin]
+      summary: Cập nhật phòng chiếu
+      parameters:
+        - $ref: '#/components/parameters/AuditoriumId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuditoriumInput' }
+      responses:
+        '200':
+          description: Phòng sau cập nhật
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Auditorium' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/auditoriums/{auditoriumId}/seats:
+    get:
+      tags: [Admin]
+      summary: Sơ đồ ghế của phòng
+      parameters:
+        - $ref: '#/components/parameters/AuditoriumId'
+      responses:
+        '200':
+          description: Danh sách ghế
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Seat' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Admin]
+      summary: Sinh sơ đồ ghế theo lưới
+      description: Từ chối nếu phòng đã có suất chiếu hoặc ghế đã bán.
+      parameters:
+        - $ref: '#/components/parameters/AuditoriumId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SeatLayoutInput' }
+      responses:
+        '201':
+          description: Đã sinh ghế
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Seat' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Phòng đã có suất chiếu/ghế đang dùng
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /admin/auditoriums/{auditoriumId}/seats/{seatId}:
+    patch:
+      tags: [Admin]
+      summary: Cập nhật loại hoặc trạng thái ghế
+      parameters:
+        - $ref: '#/components/parameters/AuditoriumId'
+        - { name: seatId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                seatTypeCode: { type: string, enum: [STANDARD, VIP, COUPLE] }
+                isActive: { type: boolean }
+      responses:
+        '200':
+          description: Ghế sau cập nhật
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Seat' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Ghế đã bán hoặc đang được giữ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /admin/screenings:
+    get:
+      tags: [Admin]
+      summary: Danh sách suất chiếu (quản trị)
+      parameters:
+        - { name: date, in: query, schema: { type: string, format: date } }
+        - { name: cinemaId, in: query, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Suất chiếu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ScreeningSummary' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Admin]
+      summary: Tạo suất chiếu
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScreeningInput' }
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ScreeningSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Trùng lịch phòng chiếu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /admin/screenings/{screeningId}:
+    get:
+      tags: [Admin]
+      summary: Chi tiết suất chiếu (quản trị)
+      parameters:
+        - $ref: '#/components/parameters/ScreeningId'
+      responses:
+        '200':
+          description: Suất chiếu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ScreeningSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Admin]
+      summary: Cập nhật suất chiếu
+      description: Từ chối đổi phòng/giờ/giá khi suất đã có ghế bán hoặc đang giữ.
+      parameters:
+        - $ref: '#/components/parameters/ScreeningId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScreeningInput' }
+      responses:
+        '200':
+          description: Suất sau cập nhật
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ScreeningSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Suất đã có giao dịch hoặc trùng lịch
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /admin/seat-types:
+    get:
+      tags: [Admin]
+      summary: Loại ghế và hệ số giá
+      responses:
+        '200':
+          description: Loại ghế
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/SeatType' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [Admin]
+      summary: Cập nhật hệ số giá của loại ghế
+      description: Chỉ áp dụng cho suất tạo sau; suất đã mở bán giữ giá đã chốt.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, priceMultiplier]
+              properties:
+                code: { type: string, enum: [STANDARD, VIP, COUPLE] }
+                priceMultiplier: { type: number, minimum: 0.1, maximum: 10 }
+      responses:
+        '200':
+          description: Loại ghế sau cập nhật
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/SeatType' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/bookings:
+    get:
+      tags: [Admin]
+      summary: Tra cứu đơn
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [PENDING_PAYMENT, CONFIRMED, FAILED, EXPIRED, CANCELLED] } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: cinemaId, in: query, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Danh sách đơn
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Booking' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/bookings/{bookingId}:
+    get:
+      tags: [Admin]
+      summary: Chi tiết đơn (quản trị)
+      parameters:
+        - $ref: '#/components/parameters/BookingId'
+      responses:
+        '200':
+          description: Đơn
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Booking' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/tickets:
+    get:
+      tags: [Admin]
+      summary: Tra cứu vé
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [ISSUED, USED, EXPIRED, VOID] } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Danh sách vé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Ticket' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/tickets/{ticketId}:
+    get:
+      tags: [Admin]
+      summary: Chi tiết vé (quản trị)
+      parameters:
+        - $ref: '#/components/parameters/TicketId'
+      responses:
+        '200':
+          description: Vé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Ticket' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/users:
+    get:
+      tags: [Admin]
+      summary: Danh sách tài khoản
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: role, in: query, schema: { type: string, enum: [CUSTOMER, STAFF, ADMIN] } }
+        - { name: status, in: query, schema: { type: string, enum: [ACTIVE, LOCKED] } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Tài khoản
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/UserSummary' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/users/{userId}:
+    get:
+      tags: [Admin]
+      summary: Chi tiết tài khoản
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Tài khoản
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/UserSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Admin]
+      summary: Khóa/mở hoặc đổi vai trò
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { type: string, enum: [ACTIVE, LOCKED] }
+                role: { type: string, enum: [CUSTOMER, STAFF, ADMIN] }
+                reason: { type: string, maxLength: 500 }
+                cinemaId: { type: string, format: uuid, nullable: true, description: Rạp phân công cho STAFF; NULL không có quyền vận hành rạp }
+      responses:
+        '200':
+          description: Tài khoản sau cập nhật
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/UserSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: Không được tự hạ quyền/tự khóa tài khoản đang dùng
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /admin/policies:
+    get:
+      tags: [Admin]
+      summary: Danh sách quy định (quản trị, gồm bản nháp)
+      responses:
+        '200':
+          description: Quy định
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Policy' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Admin]
+      summary: Tạo quy định
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PolicyInput' }
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Policy' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/policies/{policyId}:
+    get:
+      tags: [Admin]
+      summary: Chi tiết quy định (quản trị)
+      parameters:
+        - $ref: '#/components/parameters/PolicyId'
+      responses:
+        '200':
+          description: Quy định
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Policy' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Admin]
+      summary: Cập nhật quy định
+      parameters:
+        - $ref: '#/components/parameters/PolicyId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PolicyInput' }
+      responses:
+        '200':
+          description: Quy định sau cập nhật
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Policy' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Admin]
+      summary: Ẩn quy định (xóa mềm)
+      parameters:
+        - $ref: '#/components/parameters/PolicyId'
+      responses:
+        '204': { description: Đã ẩn }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: pageSize
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    MovieId:
+      name: movieId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CinemaId:
+      name: cinemaId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ScreeningId:
+      name: screeningId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    AuditoriumId:
+      name: auditoriumId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    HoldId:
+      name: holdId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    BookingId:
+      name: bookingId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    PaymentId:
+      name: paymentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    TicketId:
+      name: ticketId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    PolicyId:
+      name: policyId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    BadRequest:
+      description: Dữ liệu đầu vào không hợp lệ
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: Thiếu hoặc sai token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: Không có quyền
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: Không tồn tại
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unprocessable:
+      description: Vi phạm quy tắc nghiệp vụ
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    TooManyRequests:
+      description: Vượt giới hạn tần suất
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    Meta:
+      type: object
+      required: [page, pageSize, total, totalPages]
+      properties:
+        page: { type: integer, example: 1 }
+        pageSize: { type: integer, example: 20 }
+        total: { type: integer, example: 57 }
+        totalPages: { type: integer, example: 3 }
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, example: VALIDATION_ERROR }
+        message: { type: string, example: Dữ liệu không hợp lệ. }
+        details:
+          type: array
+          items: { type: object, additionalProperties: true }
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error: { $ref: '#/components/schemas/Error' }
+
+    Genre:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: Hành động }
+        slug: { type: string, example: hanh-dong }
+
+    GenreInput:
+      type: object
+      required: [name, slug]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        slug: { type: string, pattern: '^[a-z0-9-]+$', maxLength: 60 }
+
+    Movie:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, example: Bộ phim mẫu }
+        slug: { type: string }
+        synopsis: { type: string, nullable: true }
+        durationMinutes: { type: integer, example: 120 }
+        releaseDate: { type: string, format: date }
+        ageRating: { type: string, enum: [P, K, T13, T16, T18, C] }
+        language: { type: string, example: Tiếng Việt }
+        format: { type: string, enum: [2D, 3D, IMAX, 4DX] }
+        director: { type: string, nullable: true }
+        cast: { type: string, nullable: true }
+        posterUrl: { type: string, nullable: true }
+        trailerUrl: { type: string, nullable: true }
+        status: { type: string, enum: [COMING_SOON, NOW_SHOWING, ENDED] }
+        isPublished: { type: boolean }
+        genres:
+          type: array
+          items: { $ref: '#/components/schemas/Genre' }
+
+    MovieInput:
+      type: object
+      required: [title, durationMinutes, ageRating, format, status]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        slug: { type: string, pattern: '^[a-z0-9-]+$', maxLength: 200 }
+        synopsis: { type: string, maxLength: 5000 }
+        durationMinutes: { type: integer, minimum: 1, maximum: 600 }
+        releaseDate: { type: string, format: date }
+        ageRating: { type: string, enum: [P, K, T13, T16, T18, C] }
+        language: { type: string, maxLength: 60 }
+        format: { type: string, enum: [2D, 3D, IMAX, 4DX] }
+        director: { type: string, maxLength: 120 }
+        cast: { type: string, maxLength: 1000 }
+        posterUrl: { type: string, format: uri }
+        trailerUrl: { type: string, format: uri }
+        status: { type: string, enum: [COMING_SOON, NOW_SHOWING, ENDED] }
+        isPublished: { type: boolean }
+        genreIds:
+          type: array
+          items: { type: string, format: uuid }
+
+    Province:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, example: HCM }
+        externalCode: { type: string, nullable: true, example: '79', description: Mã hành chính v2; không thay thế UUID nội bộ }
+        divisionType: { type: string, nullable: true, example: thành phố trung ương }
+        name: { type: string, example: TP. Hồ Chí Minh }
+        isActive: { type: boolean }
+
+    ProvinceInput:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string, pattern: '^[A-Z0-9-]{2,10}$' }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        isActive: { type: boolean }
+
+    Cinema:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        provinceId: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        address: { type: string }
+        phone: { type: string, nullable: true }
+        description: { type: string, nullable: true }
+        isActive: { type: boolean }
+
+    CinemaInput:
+      type: object
+      required: [provinceId, name, slug, address]
+      properties:
+        provinceId: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 160 }
+        slug: { type: string, pattern: '^[a-z0-9-]+$', maxLength: 160 }
+        address: { type: string, minLength: 5, maxLength: 255 }
+        phone: { type: string, pattern: '^[0-9]{9,15}$' }
+        description: { type: string, maxLength: 2000 }
+        isActive: { type: boolean }
+
+    Auditorium:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        cinemaId: { type: string, format: uuid }
+        name: { type: string, example: Phòng 1 }
+        isActive: { type: boolean }
+
+    AuditoriumInput:
+      type: object
+      required: [cinemaId, name]
+      properties:
+        cinemaId: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 60 }
+        isActive: { type: boolean }
+
+    SeatLayoutInput:
+      type: object
+      required: [rows, seatsPerRow]
+      properties:
+        rows: { type: integer, minimum: 1, maximum: 26, example: 10 }
+        seatsPerRow: { type: integer, minimum: 1, maximum: 40, example: 16 }
+        defaultSeatType: { type: string, enum: [STANDARD, VIP, COUPLE], default: STANDARD }
+        vipRows:
+          type: array
+          items: { type: string, pattern: '^[A-Z]{1,2}$' }
+          description: Các hàng cuối ghế VIP, ví dụ [H, I, J]
+
+    SeatType:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, enum: [STANDARD, VIP, COUPLE] }
+        name: { type: string }
+        priceMultiplier: { type: number, example: 1.0 }
+
+    Seat:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        auditoriumId: { type: string, format: uuid }
+        rowLabel: { type: string, example: A }
+        number: { type: integer, example: 5 }
+        label: { type: string, example: A05 }
+        seatType: { type: string, enum: [STANDARD, VIP, COUPLE] }
+        isActive: { type: boolean }
+
+    ScreeningSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        movieId: { type: string, format: uuid }
+        movieTitle: { type: string }
+        cinemaId: { type: string, format: uuid }
+        cinemaName: { type: string }
+        auditoriumId: { type: string, format: uuid }
+        auditoriumName: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        format: { type: string, enum: [2D, 3D, IMAX, 4DX] }
+        basePrice: { type: integer, example: 75000 }
+        status: { type: string, enum: [DRAFT, OPEN, CLOSED, CANCELLED, COMPLETED] }
+
+    ScreeningInput:
+      type: object
+      required: [movieId, auditoriumId, startsAt, basePrice, format]
+      properties:
+        movieId: { type: string, format: uuid }
+        auditoriumId: { type: string, format: uuid }
+        startsAt: { type: string, format: date-time }
+        cleaningMinutes: { type: integer, minimum: 0, maximum: 60, default: 15 }
+        basePrice: { type: integer, minimum: 1000, maximum: 10000000 }
+        format: { type: string, enum: [2D, 3D, IMAX, 4DX] }
+        status: { type: string, enum: [DRAFT, OPEN, CLOSED, CANCELLED, COMPLETED] }
+
+    SeatMapSeat:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string, example: A05 }
+        rowLabel: { type: string }
+        number: { type: integer }
+        seatType: { type: string, enum: [STANDARD, VIP, COUPLE] }
+        price: { type: integer, example: 75000 }
+        status: { type: string, enum: [AVAILABLE, HELD, SOLD, BLOCKED] }
+
+    SeatMap:
+      type: object
+      properties:
+        screeningId: { type: string, format: uuid }
+        movieTitle: { type: string }
+        cinemaName: { type: string }
+        auditoriumName: { type: string }
+        startsAt: { type: string, format: date-time }
+        format: { type: string }
+        seatTypes:
+          type: array
+          items: { $ref: '#/components/schemas/SeatType' }
+        seats:
+          type: array
+          items: { $ref: '#/components/schemas/SeatMapSeat' }
+
+    UserSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        fullName: { type: string }
+        phone: { type: string, nullable: true }
+        role: { type: string, enum: [CUSTOMER, STAFF, ADMIN] }
+        membershipTier: { type: string, enum: [STANDARD], description: Phổ thông trong Phase 02; VIP thuộc Phase 07 }
+        cinemaId: { type: string, format: uuid, nullable: true }
+        status: { type: string, enum: [ACTIVE, LOCKED] }
+        emailVerified: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    RegisterInput:
+      type: object
+      additionalProperties: false
+      required: [fullName, email, password]
+      properties:
+        fullName: { type: string, minLength: 1, maxLength: 120 }
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 8, maxLength: 72, description: Tối đa 72 byte UTF-8 để tránh bcrypt cắt mật khẩu }
+        phone: { type: string, pattern: '^[0-9]{9,15}$' }
+
+    LoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 1, maxLength: 72 }
+
+    AuthSession:
+      type: object
+      properties:
+        token: { type: string }
+        expiresAt: { type: string, format: date-time }
+        user: { $ref: '#/components/schemas/UserSummary' }
+
+    CreateSeatHoldInput:
+      type: object
+      required: [screeningId, seatIds]
+      properties:
+        screeningId: { type: string, format: uuid }
+        seatIds:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          description: Tối đa 8 ghế mỗi lượt giữ; vượt giới hạn trả 422 SEAT_LIMIT_EXCEEDED.
+          items: { type: string, format: uuid }
+
+    HoldSeat:
+      type: object
+      properties:
+        seatId: { type: string, format: uuid }
+        label: { type: string, example: A05 }
+        price: { type: integer, example: 75000 }
+
+    SeatHold:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [ACTIVE, CONSUMED, RELEASED, EXPIRED] }
+        screeningId: { type: string, format: uuid }
+        expiresAt: { type: string, format: date-time }
+        seats:
+          type: array
+          items: { $ref: '#/components/schemas/HoldSeat' }
+        totalAmount: { type: integer }
+        currency: { type: string, example: VND }
+
+    CreateBookingInput:
+      type: object
+      required: [holdId, contactName, contactEmail]
+      properties:
+        holdId: { type: string, format: uuid }
+        contactName: { type: string, minLength: 1, maxLength: 120 }
+        contactEmail: { type: string, format: email }
+
+    BookingItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        seatId: { type: string, format: uuid }
+        seatLabel: { type: string, example: A05 }
+        price: { type: integer }
+
+    Booking:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, example: BK7F3K9Q2ZP }
+        status: { type: string, enum: [PENDING_PAYMENT, CONFIRMED, FAILED, EXPIRED, CANCELLED] }
+        screeningId: { type: string, format: uuid }
+        movieTitle: { type: string }
+        cinemaName: { type: string }
+        auditoriumName: { type: string }
+        startsAt: { type: string, format: date-time }
+        contactName: { type: string }
+        contactEmail: { type: string, format: email }
+        subtotalAmount: { type: integer }
+        discountAmount: { type: integer, example: 0 }
+        totalAmount: { type: integer }
+        currency: { type: string, example: VND }
+        expiresAt: { type: string, format: date-time }
+        confirmedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/BookingItem' }
+        tickets:
+          type: array
+          items: { $ref: '#/components/schemas/Ticket' }
+
+    PaymentResult:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        bookingId: { type: string, format: uuid }
+        status: { type: string, enum: [PENDING, SUCCESS, FAILED, EXPIRED, REVIEW_REQUIRED, REFUNDED] }
+        amount: { type: integer }
+        currency: { type: string, example: VND }
+        provider: { type: string, example: SIMULATED }
+        bookingStatus: { type: string, enum: [PENDING_PAYMENT, CONFIRMED, FAILED, EXPIRED, CANCELLED] }
+        tickets:
+          type: array
+          items: { $ref: '#/components/schemas/Ticket' }
+
+    Ticket:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, example: TK4M8X2C7QD }
+        status: { type: string, enum: [ISSUED, USED, EXPIRED, VOID] }
+        bookingId: { type: string, format: uuid }
+        movieTitle: { type: string }
+        cinemaName: { type: string }
+        auditoriumName: { type: string }
+        startsAt: { type: string, format: date-time }
+        seatLabel: { type: string, example: A05 }
+        format: { type: string }
+        qrPayload: { type: string }
+        issuedAt: { type: string, format: date-time }
+        usedAt: { type: string, format: date-time, nullable: true }
+        expiresAt: { type: string, format: date-time }
+
+    Policy:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        cinemaId: { type: string, format: uuid, nullable: true }
+        slug: { type: string }
+        title: { type: string }
+        category: { type: string, enum: [GENERAL, AGE_RATING, TICKET_CHANGE, ROOM_RULES] }
+        content: { type: string }
+        isPublished: { type: boolean }
+        publishedAt: { type: string, format: date-time, nullable: true }
+
+    PolicyInput:
+      type: object
+      required: [slug, title, category, content]
+      properties:
+        cinemaId: { type: string, format: uuid, nullable: true }
+        slug: { type: string, pattern: '^[a-z0-9-]+$', maxLength: 120 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        category: { type: string, enum: [GENERAL, AGE_RATING, TICKET_CHANGE, ROOM_RULES] }
+        content: { type: string, minLength: 1, maxLength: 20000 }
+        isPublished: { type: boolean }
