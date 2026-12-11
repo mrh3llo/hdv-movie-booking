@@ -2,16 +2,16 @@
 
 > Theo dõi tiến độ thực tế, cập nhật sau mỗi nhiệm vụ. Bằng chứng chi tiết nằm trong báo cáo từng phase.
 
-> Quyết định cuối 12/12/2026: chỉ Supabase Main, không database Test/local PostgreSQL/Docker Desktop bắt buộc. Database gate chưa đạt, schema chưa freeze; Gmail đã cấu hình đủ nhưng kết nối Google lỗi. Xem REPORT-DATABASE-FINALIZATION.md và REPORT-PHASE-02-RECOVERY.md. Các kết quả Phase 00/01/02 cũ bên dưới là lịch sử, không chứng minh môi trường hiện tại.
+> Quyết định cuối 12/12/2026: chỉ Supabase Main. Database đã kết nối qua session pooler, schema MVP FROZEN, dữ liệu demo đã seed; Gmail và GitHub đã kết nối. Hosting Render/InfinityFree chưa được xác minh công khai.
 
 ## 1. Tiến độ
 
 - Tổng nhiệm vụ: 68
-- DONE: 12 | IN_PROGRESS: 24 | BLOCKED: 12 | DEFERRED: 20
+- DONE: 13 | IN_PROGRESS: 23 | BLOCKED: 12 | DEFERRED: 20
 - TODO: 0 | Tiến độ DONE/tổng: 17,6%
-- Phase hiện tại: 02 BLOCKED tại cổng nghiệm thu; Phase 00 và 01 đã được người dùng nghiệm thu ngày 11/12/2026
+- Phase hiện tại: CIN-045–047 BLOCKED chờ Render/InfinityFree; Phase 00 và 01 đã được nghiệm thu
 
-Sau schema được duyệt/áp dụng/xác minh/freeze và 7 task Phase 02 đạt, tiếp Phase 03 rồi dừng tại cổng MVP. Phase 07–09 được đánh DEFERRED. Hiện giữ DONE 12/BLOCKED 7/DEFERRED 20/TODO 29.
+Sau freeze và seed, tiếp Phase 02–05 được xác minh ở mức source/integration; deployment và hosted E2E vẫn chờ Render/InfinityFree. Phase 07–09 được đánh DEFERRED.
 
 Trạng thái: TODO, IN_PROGRESS, BLOCKED, DONE, DEFERRED (chỉ khi người dùng duyệt hoãn). Checkbox `[x]` chỉ cho DONE; DEFERRED không tính là hoàn thành. Cập nhật tổng và phase sau mỗi thay đổi. Bằng chứng để trống trước khi thực hiện.
 
@@ -187,7 +187,7 @@ Trạng thái: TODO, IN_PROGRESS, BLOCKED, DONE, DEFERRED (chỉ khi người d�
 
 ### Phase 06 — Triển khai và nghiệm thu MVP (P1)
 
-**Tiến độ:** 0/6 DONE. **Cổng:** chưa nghiệm thu.
+**Tiến độ:** 1/6 DONE. **Cổng:** Main freeze đạt; deploy/hhosting chưa nghiệm thu.
 
 - [ ] **CIN-043 — IN_PROGRESS:** Chuẩn bị Docker nếu được duyệt, runtime PHP/extensions, port và health check Render
   - Nghiệm thu: Build và smoke test container.
