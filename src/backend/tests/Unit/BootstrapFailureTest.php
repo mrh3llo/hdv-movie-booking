@@ -19,7 +19,8 @@ final class BootstrapFailureTest extends TestCase
             . 'putenv("DB_PASSWORD=not-a-real-password");'
             . 'putenv("DB_SSLMODE=require");'
             . 'putenv("MAIN_TARGET_FINGERPRINT=");'
-            . 'require ' . var_export($publicIndex, true) . ';';
+            . 'require ' . var_export($publicIndex, true) . ';'
+            . 'echo "\nHTTP_STATUS=" . http_response_code();';
 
         $process = proc_open(
             [PHP_BINARY, '-r', $code],
@@ -35,12 +36,16 @@ final class BootstrapFailureTest extends TestCase
         $exitCode = proc_close($process);
 
         self::assertSame(0, $exitCode, (string) $stderr);
-        $response = json_decode((string) $stdout, true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame('INTERNAL_ERROR', $response['error']['code']);
-        self::assertSame('Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.', $response['error']['message']);
+        [$responseBody, $status] = explode("\nHTTP_STATUS=", (string) $stdout, 2);
+        $response = json_decode($responseBody, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('503', $status);
+        self::assertSame('DATABASE_UNAVAILABLE', $response['error']['code']);
+        self::assertSame('Dịch vụ cơ sở dữ liệu tạm thời không khả dụng.', $response['error']['message']);
         self::assertStringNotContainsString('not-a-real-password', (string) $stdout);
         self::assertStringContainsString('unhandled_exception', (string) $stderr);
-        self::assertStringContainsString('"exception":"RuntimeException"', (string) $stderr);
+        self::assertStringContainsString('"category":"DB_CONFIG_INVALID"', (string) $stderr);
+        self::assertStringContainsString('"reason":"unsupported_host"', (string) $stderr);
+        self::assertStringContainsString('"exception":"App\\\\Support\\\\DatabaseException"', (string) $stderr);
         self::assertStringContainsString('"file":"Database.php"', (string) $stderr);
     }
 }

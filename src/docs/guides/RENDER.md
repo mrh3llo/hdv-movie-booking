@@ -77,6 +77,23 @@ Nếu service cũ đang dùng Native, chọn **Settings** → chuyển Runtime s
 
 Mở Render service → **Environment** → **Add Environment Variable**:
 
+| Key | Mục đích và định dạng | Bắt buộc trên Render | Có trong `src/backend/.env` local |
+|---|---|---|---|
+| `DB_HOST` | Host từ Supabase → Connect → Session Pooler, dạng `aws-<index>-<region>.pooler.supabase.com` | Có | Có |
+| `DB_PORT` | Cổng Session Pooler `5432`; giá trị khác bị từ chối | Không; mặc định `5432` | Có |
+| `DB_DATABASE` | Tên database, thường là `postgres` | Code mặc định `postgres` nếu bỏ trống | Có |
+| `DB_USERNAME` | Shared pooler: `postgres.<project-ref>` hoặc `<role>.<project-ref>` | Có | Có |
+| `DB_PASSWORD` | Mật khẩu database nhập riêng trong Render | Có | Có |
+| `DB_SSLMODE` | `require`, `verify-ca` hoặc `verify-full`; không dùng `disable` | Không nếu host Supabase; mặc định `require`, nên khai báo tường minh | Có |
+| `DB_CONNECT_TIMEOUT` | Số nguyên giây từ `1` đến `30`; khuyến nghị `8`–`10` | Không; mặc định `8` | Có |
+| `MAIN_TARGET_FINGERPRINT` | SHA-256 64 ký tự hex của host/port/database/username, lấy từ `db-inspect.php` | Có khi production không có file `.env` | Không; local tự tính từ cấu hình `.env` |
+
+Các biến database trên được đọc từ Render Environment; local đọc `src/backend/.env`. Biến tiến trình từ `getenv()` luôn ưu tiên hơn `.env`; `.env.<APP_ENV>` chỉ phủ lên `.env` khi tồn tại. Docker build loại `.env` và `.env.*` khỏi build context. Vì vậy các biến database bắt buộc trên Render là `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD` và `MAIN_TARGET_FINGERPRINT`; nên đặt rõ cả `DB_PORT=5432`, `DB_DATABASE=postgres` và `DB_SSLMODE=require`. `MAIN_TARGET_FINGERPRINT` phải khớp chính xác với `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` trên Render. Fingerprint không chứa password.
+
+Tên biến chuẩn của dự án là `DB_USERNAME`, `DB_DATABASE`, `DB_SSLMODE` và các biến `DB_*` riêng lẻ. Code không dùng `DB_USER`, `DB_NAME`, `DB_SSL_MODE` hoặc `DATABASE_URL`.
+
+Các biến ứng dụng còn lại:
+
 | Key | Giá trị |
 |---|---|
 | `APP_NAME` | `Cinema Booking API` |
@@ -84,28 +101,20 @@ Mở Render service → **Environment** → **Add Environment Variable**:
 | `APP_DEBUG` | `false` |
 | `APP_TIMEZONE` | `Asia/Ho_Chi_Minh` |
 | `LOG_LEVEL` | `info` |
-| `DB_HOST` | Host session pooler Supabase của cùng project Main |
-| `DB_PORT` | `5432` |
-| `DB_DATABASE` | `postgres` |
-| `DB_USERNAME` | Username pooler Supabase |
-| `DB_PASSWORD` | Database password mới/đang dùng, nhập riêng trong Render |
-| `DB_SSLMODE` | `require` |
-| `DB_CONNECT_TIMEOUT` | `10` |
-| `MAIN_TARGET_FINGERPRINT` | Giá trị `targetSha256` trả về bởi `db-inspect.php` |
 | `MAIL_PROVIDER` | `gmail` |
 | `MAIL_FROM_ADDRESS` | Sender Gmail đã xác minh |
 | `MAIL_FROM_NAME` | `Movie Booking` |
 | `GOOGLE_CLIENT_ID` | OAuth 2.0 Client ID |
 | `GOOGLE_CLIENT_SECRET` | OAuth 2.0 Client Secret |
 | `GOOGLE_REFRESH_TOKEN` | Refresh token OAuth |
-| `FRONTEND_BASE_URL` | HTTPS của InfinityFree, nhập sau khi biết tên miền |
+| `FRONTEND_BASE_URL` | HTTPS của InfinityFree |
 | `SEAT_HOLD_MINUTES` | `10` |
 | `MAX_SEATS_PER_BOOKING` | `8` |
 | `PAYMENT_DRIVER` | `simulated` |
 
 Không nhập secret trong giao diện public, README, Dockerfile hoặc tài liệu.
 
-Backend lấy các biến Render bằng `getenv()`; tệp backend `.env` chỉ dùng cho local và không cần có trong image. `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_SSLMODE`, `MAIN_TARGET_FINGERPRINT` phải cùng trỏ tới Supabase Main đã duyệt. Không đưa frontend `.env` (chỉ chứa `API_BASE_URL`) vào cấu hình backend.
+Backend lấy các biến Render bằng `getenv()`; tệp backend `.env` chỉ dùng cho local và không được đóng gói vào image. `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_SSLMODE`, `MAIN_TARGET_FINGERPRINT` phải cùng trỏ tới Supabase Main đã duyệt. Không đưa frontend `.env` (chỉ chứa `API_BASE_URL`) vào cấu hình backend.
 
 Lấy fingerprint cục bộ mà không in secret:
 
@@ -122,7 +131,13 @@ Copy chỉ trường `targetSha256` vào `MAIN_TARGET_FINGERPRINT`. Đây là fi
 3. Tìm dòng PHP 8.2, Composer install và Apache startup.
 4. Sau build, mở **Runtime** và chờ service trạng thái `Live`.
 
-Image cũ tạo Composer autoloader authoritative trước khi chép mã PHP backend vào image. Classmap vì thế có thể thiếu `App\Config\Env`. Dockerfile hiện giữ PSR-4 fallback, làm mới optimized autoloader sau khi chép source và bật PHP error logging an toàn tới stderr. Mọi lỗi bootstrap trả JSON tổng quát; chẩn đoán chỉ ghi exception class, tên file và dòng vào Render logs, không ghi exception message hay giá trị biến môi trường.
+Image cũ tạo Composer autoloader authoritative trước khi chép mã PHP backend vào image. Classmap vì thế có thể thiếu `App\Config\Env`. Dockerfile hiện giữ PSR-4 fallback, làm mới optimized autoloader sau khi chép source và bật PHP error logging an toàn tới stderr. Lỗi database khiến health endpoint trả HTTP `503` với JSON tổng quát; Render logs ghi category, SQLSTATE hợp lệ nếu có, tên biến thiếu hoặc lý do cấu hình, không ghi exception message, DSN, host, username hay giá trị secret.
+
+Ví dụ log đã khử nhạy cảm khi thiếu fingerprint:
+
+```text
+cinema-api: unhandled_exception {"requestId":"<id>","category":"DB_CONFIG_MISSING","missingVariables":["MAIN_TARGET_FINGERPRINT"]}
+```
 
 Nếu build lỗi Composer:
 
@@ -176,10 +191,11 @@ Kết quả mong đợi:
 
 Nếu `/health` trả `503`:
 
-1. Kiểm tra `DB_HOST/PORT/DATABASE/USERNAME/PASSWORD/SSLMODE`.
+1. Kiểm tra `DB_HOST`, `DB_PORT=5432`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_SSLMODE` và `DB_CONNECT_TIMEOUT`.
 2. Dùng host session pooler Supabase, không dùng host local/Test.
-3. Kiểm tra `MAIN_TARGET_FINGERPRINT` khớp host/port/database/username.
-4. Kiểm tra kết nối xuất ra internet và secret database đã rotate.
+3. Kiểm tra username pooler theo dạng `postgres.<project-ref>`.
+4. Tạo lại `MAIN_TARGET_FINGERPRINT` từ cùng host/port/database/username rồi cập nhật Render.
+5. Kiểm tra kết nối xuất ra internet và secret database đã rotate.
 
 Không xác nhận thành công dựa trên HTTP `200` của trang dashboard; chỉ sử dụng body JSON có `database.status=ok`.
 
@@ -230,7 +246,14 @@ Nếu frontend báo lỗi API, kiểm tra `API_BASE_URL`, HTTPS, Render logs và
 | `TLS/SSL required` | Thiếu `DB_SSLMODE=require` | Thêm biến và redeploy |
 | `MAIN_TARGET_FINGERPRINT mismatch` | Host/port/user/database sai | Chạy db-inspect local, copy lại targetSha256 |
 | `Health 503` | API chạy nhưng DB chưa kết nối | Xem Runtime log và kiểm tra DB vars |
-| JSON `INTERNAL_ERROR` kèm RuntimeException trong Render logs | Lỗi khởi tạo cấu hình hoặc dependency | Dùng `requestId`, exception class, file và dòng trong log; kiểm tra DB env/fingerprint, không thêm `.env` vào image |
+| `DB_CONFIG_MISSING` | Thiếu biến cấu hình database bắt buộc | Chỉ thêm đúng tên biến trong `missingVariables`; không thêm backend `.env` vào image |
+| `DB_CONFIG_INVALID` | Host, TLS, cổng hoặc fingerprint không hợp lệ | Dùng `reason` trong log; đối chiếu fingerprint với bốn biến target |
+| `DB_DRIVER_MISSING` | Image thiếu `pdo_pgsql` | Dùng Dockerfile gốc và kiểm tra bước `docker-php-ext-install pdo_pgsql` |
+| `DB_DNS_FAILURE` / `DB_CONNECTION_TIMEOUT` | DNS hoặc kết nối mạng tới PostgreSQL | Đối chiếu host Session Pooler trong Supabase Connect; không đoán host theo region |
+| `DB_AUTH_FAILED` | PostgreSQL từ chối username/password | Kiểm tra username pooler và database password trong Render Environment; không gửi secret qua log |
+| `DB_TLS_FAILURE` | TLS handshake hoặc chứng chỉ lỗi | Giữ `DB_SSLMODE=require` hoặc cấu hình CA đúng khi dùng `verify-full`; không tắt TLS |
+| `DB_CONNECTION_FAILED` / `DB_QUERY_FAILED` | Lỗi kết nối hoặc truy vấn PostgreSQL | Dùng category, `sqlState`, `requestId`, file và dòng; không dùng exception message |
+| JSON `INTERNAL_ERROR` trong Render logs | Lỗi khởi tạo không thuộc database | Dùng `requestId`, exception class, file và dòng; không thêm `.env` vào image |
 | API HTTP 200 nhưng Content-Type HTML, `Class App\Config\Env not found` | Image đang phục vụ chưa có PSR-4 source/autoloader mới | Xác nhận commit Dockerfile mới đã deploy và build log có bước optimized autoload sau `COPY src/backend/` |
 | `Gmail invalid_grant` | Refresh token hết hạn/thu hồi | Tạo credential/OAuth mới và cập nhật Render |
 | `502/timeout` | Instance ngủ/cold start | Chờ warm-up hoặc dùng Starter |

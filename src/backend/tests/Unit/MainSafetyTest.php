@@ -84,7 +84,7 @@ final class MainSafetyTest extends TestCase
         $directory = sys_get_temp_dir() . '/cinema-freeze-' . bin2hex(random_bytes(8));
         mkdir($directory);
         file_put_contents($directory . '/freeze.json', '{"status":"PENDING_APPROVAL"}');
-        $target = ['host'=>'db.approved-main.supabase.co','port'=>5432,'database'=>'postgres','username'=>'postgres','sslmode'=>'require'];
+        $target = ['host'=>'db.approved-main.supabase.co','port'=>5432,'database'=>'postgres','username'=>'postgres','password'=>'not-a-real-password','sslmode'=>'require'];
         $target['approved_target_hash'] = Database::targetFingerprint($target);
         try {
             $this->expectException(RuntimeException::class);

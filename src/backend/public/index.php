@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Middleware\AccessLogMiddleware;
 use App\Support\ApiException;
 use App\Support\Database;
+use App\Support\DatabaseException;
 use App\Support\Logger;
 use App\Support\Request;
 use App\Support\Response;
@@ -52,24 +53,41 @@ try {
         'file' => basename($exception->getFile()),
         'line' => $exception->getLine(),
     ];
+    $diagnostic = array_merge(
+        $diagnostic,
+        $exception instanceof DatabaseException
+            ? $exception->diagnosticContext()
+            : []
+    );
     error_log('cinema-api: unhandled_exception ' . json_encode($diagnostic, JSON_UNESCAPED_SLASHES));
+
+    $httpStatus = $exception instanceof DatabaseException ? 503 : 500;
+    $errorCode = $exception instanceof DatabaseException ? 'DATABASE_UNAVAILABLE' : 'INTERNAL_ERROR';
+    $errorMessage = $exception instanceof DatabaseException
+        ? 'Dịch vụ cơ sở dữ liệu tạm thời không khả dụng.'
+        : 'Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.';
 
     if (class_exists(Response::class)) {
         Response::error(
-            500,
-            'INTERNAL_ERROR',
-            'Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.'
+            $httpStatus,
+            $errorCode,
+            $errorMessage
         )->withHeader('X-Request-Id', $requestId)->send($headOnly);
 
         return;
     }
 
-    http_response_code(500);
+    http_response_code($httpStatus);
     header('Content-Type: application/json; charset=utf-8');
     header('X-Content-Type-Options: nosniff');
     header('Cache-Control: no-store');
     header('X-Request-Id: ' . $requestId);
     if (!$headOnly) {
-        echo '{"error":{"code":"INTERNAL_ERROR","message":"Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau."}}';
+        echo json_encode([
+            'error' => [
+                'code' => $errorCode,
+                'message' => $errorMessage,
+            ],
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 }

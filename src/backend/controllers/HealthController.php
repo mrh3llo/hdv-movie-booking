@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Support\Database;
+use App\Support\DatabaseException;
 use App\Support\Logger;
 use App\Support\Request;
 use App\Support\Response;
@@ -42,6 +43,15 @@ final class HealthController
                 'file' => basename($exception->getFile()),
                 'line' => $exception->getLine(),
             ];
+            $diagnostic = array_merge(
+                $diagnostic,
+                $exception instanceof DatabaseException
+                    ? $exception->diagnosticContext()
+                    : [
+                        'category' => DatabaseException::QUERY_FAILED,
+                        'originalExceptionClass' => $exception::class,
+                    ]
+            );
             $this->logger->error('health_database_unavailable', $diagnostic);
             error_log('cinema-api: health_database_unavailable ' . json_encode($diagnostic, JSON_UNESCAPED_SLASHES));
             $databaseStatus = [

@@ -58,6 +58,40 @@ final class EnvTest extends TestCase
         self::assertSame(5432, $config['port']);
     }
 
+    public function testProcessEnvironmentOverridesDotEnvValues(): void
+    {
+        $envFile = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'Env.php';
+        $directory = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'cinema-env-precedence-' . bin2hex(random_bytes(8));
+        self::assertTrue(mkdir($directory, 0700, true));
+        file_put_contents($directory . DIRECTORY_SEPARATOR . '.env', "APP_ENV=base\nDB_HOST=dotenv.invalid\n");
+
+        $code = 'require ' . var_export($envFile, true) . ';'
+            . 'putenv("DB_HOST=render-env.example");'
+            . '\App\Config\Env::load(' . var_export($directory, true) . ', "base");'
+            . 'echo \App\Config\Env::get("DB_HOST");';
+
+        try {
+            $process = proc_open(
+                [PHP_BINARY, '-r', $code],
+                [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+                $pipes
+            );
+            self::assertIsResource($process);
+            fclose($pipes[0]);
+            $stdout = stream_get_contents($pipes[1]);
+            $stderr = stream_get_contents($pipes[2]);
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            $exitCode = proc_close($process);
+
+            self::assertSame(0, $exitCode, (string) $stderr);
+            self::assertSame('render-env.example', $stdout);
+        } finally {
+            @unlink($directory . DIRECTORY_SEPARATOR . '.env');
+            rmdir($directory);
+        }
+    }
+
     public function testParseFileHandlesCommentsQuotesEmptyAndExport(): void
     {
         $file = tempnam(sys_get_temp_dir(), 'cinema-env-');

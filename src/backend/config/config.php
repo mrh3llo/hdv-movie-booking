@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Config\Env;
+use App\Support\DatabaseException;
 
 $basePath = dirname(__DIR__);
 $srcPath = dirname($basePath);
@@ -17,6 +18,22 @@ $approvedTarget = [
 ];
 
 $dbHost = Env::get('DB_HOST', '');
+$dbPort = filter_var(Env::get('DB_PORT', '5432'), FILTER_VALIDATE_INT);
+if ($dbPort !== 5432) {
+    throw new DatabaseException(
+        DatabaseException::CONFIG_INVALID,
+        'Cổng PostgreSQL phải là 5432 cho Session Pooler.',
+        ['invalidVariables' => ['DB_PORT']]
+    );
+}
+$dbConnectTimeout = filter_var(Env::get('DB_CONNECT_TIMEOUT', '8'), FILTER_VALIDATE_INT);
+if ($dbConnectTimeout === false || $dbConnectTimeout < 1 || $dbConnectTimeout > 30) {
+    throw new DatabaseException(
+        DatabaseException::CONFIG_INVALID,
+        'DB_CONNECT_TIMEOUT phải là số nguyên từ 1 đến 30.',
+        ['invalidVariables' => ['DB_CONNECT_TIMEOUT']]
+    );
+}
 $defaultSslMode = str_contains(strtolower((string) $dbHost), 'supabase.') ? 'require' : 'prefer';
 
 $paymentDriver = Env::get('PAYMENT_DRIVER');
@@ -38,12 +55,12 @@ return [
     ],
     'db' => [
         'host' => $dbHost,
-        'port' => Env::int('DB_PORT', 5432),
+        'port' => $dbPort,
         'database' => Env::get('DB_DATABASE', 'postgres'),
         'username' => Env::get('DB_USERNAME', ''),
         'password' => Env::raw('DB_PASSWORD', '') ?? '',
         'sslmode' => Env::get('DB_SSLMODE', $defaultSslMode),
-        'connect_timeout' => Env::int('DB_CONNECT_TIMEOUT', 8),
+        'connect_timeout' => $dbConnectTimeout,
         'approved_target_hash' => ($approvedEnvironment['DB_HOST'] ?? '') !== ''
             ? \App\Support\Database::targetFingerprint($approvedTarget) : Env::get('MAIN_TARGET_FINGERPRINT', ''),
     ],
