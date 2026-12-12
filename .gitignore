@@ -12,6 +12,7 @@ src/graphify-out/
 !.env.example
 !**/.env.example
 !**/.env.*.example
+**/.env.render
 client_secret_*.json
 *service-account*.json
 *service_account*.json
