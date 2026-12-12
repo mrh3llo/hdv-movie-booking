@@ -93,7 +93,7 @@ $buildQuery = static function (array $overrides) use ($filters): string {
     $query = array_filter(array_merge($filters, $overrides), static fn ($value): bool => $value !== '' && $value !== null && $value !== 1);
     $encoded = http_build_query($query);
 
-    return '/admin/users' . ($encoded !== '' ? '?' . $encoded : '');
+    return \Frontend\app_url('/admin/users' . ($encoded !== '' ? '?' . $encoded : ''));
 };
 ?>
 <section class="page-section">
@@ -116,7 +116,7 @@ $buildQuery = static function (array $overrides) use ($filters): string {
             </div>
         <?php endif; ?>
 
-        <form method="get" action="/admin/users" class="well well-sm filter-form">
+        <form method="get" action="<?= \Frontend\app_url('/admin/users') ?>" class="well well-sm filter-form">
             <div class="row">
                 <div class="col-sm-4">
                     <label class="sr-only" for="q">Tìm kiếm</label>
@@ -169,14 +169,14 @@ $buildQuery = static function (array $overrides) use ($filters): string {
                     <tbody>
                     <?php foreach ($users as $user): ?>
                         <tr>
-                            <td><a href="/admin/users?userId=<?= \Frontend\e($user['id'] ?? '') ?>"><?= \Frontend\e($user['fullName'] ?? '') ?></a><?php if (($user['phone'] ?? null) !== null): ?><br><small class="text-muted"><?= \Frontend\e($user['phone']) ?></small><?php endif; ?></td>
+                            <td><a href="<?= \Frontend\app_url('/admin/users') ?>?userId=<?= \Frontend\e($user['id'] ?? '') ?>"><?= \Frontend\e($user['fullName'] ?? '') ?></a><?php if (($user['phone'] ?? null) !== null): ?><br><small class="text-muted"><?= \Frontend\e($user['phone']) ?></small><?php endif; ?></td>
                             <td><?= \Frontend\e($user['email'] ?? '') ?></td>
                             <td><span class="label label-info"><?= \Frontend\e($user['role'] ?? '') ?></span></td>
                             <td><span class="label <?= ($user['status'] ?? '') === 'ACTIVE' ? 'label-success' : 'label-danger' ?>"><?= \Frontend\e($user['status'] ?? '') ?></span></td>
                             <td><?= !empty($user['emailVerified']) ? 'Có' : 'Chưa' ?></td>
                             <td><small><?= \Frontend\e(\Frontend\format_datetime($user['createdAt'] ?? null)) ?></small></td>
                             <td>
-                                <form method="post" action="/admin/users" class="admin-update-form" data-loading>
+                                <form method="post" action="<?= \Frontend\app_url('/admin/users') ?>" class="admin-update-form" data-loading>
                                     <?= \Frontend\csrf_field() ?>
                                     <input type="hidden" name="userId" value="<?= \Frontend\e($user['id'] ?? '') ?>">
                                     <input type="hidden" name="returnQuery" value="<?= \Frontend\e($returnQuery) ?>">

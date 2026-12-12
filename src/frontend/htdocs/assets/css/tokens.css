@@ -1,0 +1,89 @@
+:root {
+  --color-primary: #E50914;
+  --color-primary-hover: #B20710;
+  --color-secondary: #F5B942;
+  --color-on-primary: #FFFFFF;
+  --color-background: #0F1117;
+  --color-surface: #191C24;
+  --color-surface-elevated: #242833;
+  --color-border: #343946;
+  --color-control-border: #64748B;
+  --color-text-primary: #F9FAFB;
+  --color-text-secondary: #9CA3AF;
+  --color-success: #22C55E;
+  --color-warning: #F59E0B;
+  --color-danger: #EF4444;
+  --color-info: #3B82F6;
+  --color-focus: #F5B942;
+  --seat-standard: #CBD5E1;
+  --seat-vip: #F5B942;
+  --seat-couple: #C4B5FD;
+  --seat-selected: #E50914;
+  --seat-held: #F59E0B;
+  --seat-sold: #3F4652;
+  --seat-unavailable: #191C24;
+  --font-family: "Be Vietnam Pro", Arial, sans-serif;
+  --font-display: 40px;
+  --font-h1: 32px;
+  --font-h2: 24px;
+  --font-h3: 20px;
+  --font-h4: 16px;
+  --font-body: 14px;
+  --font-caption: 12px;
+  --line-height: 1.6;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --header-height: 72px;
+  --button-height: 40px;
+  --input-height: 44px;
+  --touch-target: 44px;
+  --sidebar-width: 240px;
+  --sidebar-collapsed-width: 64px;
+  --admin-topbar-height: 64px;
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, .15);
+  --transition-fast: 150ms ease;
+  --transition-normal: 250ms ease;
+}
+
+body.admin-theme {
+  --color-background: #F4F6F9;
+  --color-surface: #FFFFFF;
+  --color-surface-elevated: #FFFFFF;
+  --color-border: #E5E7EB;
+  --color-control-border: #64748B;
+  --color-text-primary: #111827;
+  --color-text-secondary: #64748B;
+  --color-success: #166534;
+  --color-warning: #92400E;
+  --color-danger: #B91C1C;
+  --color-info: #1D4ED8;
+  --color-focus: #1D4ED8;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --font-display: 28px;
+    --font-h1: 24px;
+    --font-h2: 20px;
+    --header-height: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --transition-fast: 0ms;
+    --transition-normal: 0ms;
+  }
+}

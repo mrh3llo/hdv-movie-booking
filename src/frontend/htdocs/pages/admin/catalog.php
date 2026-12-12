@@ -8,7 +8,8 @@ $cinemas = $token !== null ? $api->get('api/v1/admin/cinemas', [], $token) : nul
 $screenings = $token !== null ? $api->get('api/v1/admin/screenings', [], $token) : null;
 $policies = $token !== null ? $api->get('api/v1/admin/policies', [], $token) : null;
 ?>
-<div class="container page-content">
+<section class="page-section">
+<div class="container-fluid">
     <h1>Quản trị danh mục và suất chiếu</h1>
     <div class="row">
         <div class="col-md-6">
@@ -24,6 +25,8 @@ $policies = $token !== null ? $api->get('api/v1/admin/policies', [], $token) : n
                     <?php endif; ?>
                     <p class="text-muted small">Tạo/cập nhật phim qua API quản trị.</p>
                 </div>
+                </section>
+                </section>
             </div>
         </div>
         <div class="col-md-6">

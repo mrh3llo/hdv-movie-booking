@@ -27,15 +27,21 @@ Tại PowerShell:
 
 ```powershell
 git status --short
-git pull --ff-only origin main
+git fetch origin
+git status -sb
+# Chỉ stage hai file của bản sửa autoload:
+git add Dockerfile src/docs/guides/RENDER.md
+git diff --cached --check
+git commit -m "Fix Composer autoload in Render image"
 git push origin main
-git ls-remote origin
+git ls-remote origin refs/heads/main
 ```
 
 Kết quả mong đợi:
 
-- Worktree không còn thay đổi nhạy cảm.
-- Nhánh `main` đã có trên GitHub.
+- Commit chứa sửa Docker autoload và hướng dẫn redeploy; không stage `.env` hoặc thay đổi khác ngoài phạm vi.
+- Trước khi commit, xác nhận đang ở nhánh `main` và không có commit remote chưa có ở local; nếu nhánh bị lệch, đồng bộ trước, không force-push.
+- Lệnh `git ls-remote` cuối trả về hash commit mới nhất của `refs/heads/main` trên GitHub.
 - Không có `.env`, `.env.render`, OAuth JSON, token, dump hay log trong danh sách commit.
 
 Quét trước khi push:
@@ -114,6 +120,8 @@ Copy chỉ trường `targetSha256` vào `MAIN_TARGET_FINGERPRINT`. Đây là fi
 3. Tìm dòng PHP 8.2, Composer install và Apache startup.
 4. Sau build, mở **Runtime** và chờ service trạng thái `Live`.
 
+Image đang chạy tạo Composer autoloader authoritative **trước khi** chép mã PHP backend vào image. Classmap vì thế thiếu `App\Config\Env`, khiến entry point dừng bằng fatal error nhưng Apache vẫn trả HTTP 200 HTML. Dockerfile hiện chạy lại `composer dump-autoload --classmap-authoritative` sau khi source đã được chép; log build phải hiện `Generating optimized autoload files (authoritative)`.
+
 Nếu build lỗi Composer:
 
 - Kiểm tra `src/backend/composer.json` và `composer.lock` tồn tại.
@@ -130,6 +138,7 @@ Nếu Apache báo port/VirtualHost:
 
 - Redeploy sau khi xóa build cache.
 - Kiểm tra `Dockerfile` copy `src/backend/docker/start.sh` và `apache.conf`.
+- Nếu build log chưa có bước tạo autoload sau `COPY src/backend/`, commit chưa được deploy.
 
 ## 6. Xóa cache khi cần
 
@@ -149,13 +158,18 @@ Render cung cấp URL dạng `https://<tên-service>.onrender.com`. Kiểm tra:
 GET https://<tên-service>.onrender.com/health
 GET https://<tên-service>.onrender.com/api/v1
 GET https://<tên-service>.onrender.com/api/v1/movies?status=NOW_SHOWING&pageSize=6
+GET https://<tên-service>.onrender.com/api/v1/provinces
+GET https://<tên-service>.onrender.com/api/v1/cinemas
+GET https://<tên-service>.onrender.com/api/v1/screenings
 ```
 
 Kết quả mong đợi:
 
-- `/health`: HTTP `200`, `status=ok`, `database.status=ok`.
-- `/api/v1`: HTTP `200`.
-- `/api/v1/movies`: HTTP `200` và danh sách phim công bố.
+- Mọi endpoint trả `Content-Type: application/json; charset=utf-8`, không phải HTML/PHP fatal.
+- `/health`: HTTP `200`, `data.status=ok`, `data.database.status=ok`.
+- `/api/v1`: HTTP `200` với envelope `data`.
+- Movies, provinces, cinemas và screenings: HTTP `200` hoặc lỗi nghiệp vụ JSON đúng envelope.
+- Đăng ký thử không hợp lệ phải trả lỗi JSON validation. Không gửi đăng ký hợp lệ cho đến khi đã chọn email kiểm thử có quyền sử dụng.
 
 Nếu `/health` trả `503`:
 
@@ -186,17 +200,13 @@ Chỉ đăng ký thực email của tài khoản test. Không đặt secret Gmai
 
 ## 9. Cấu hình InfinityFree
 
-Sau khi Render health/API đã đạt, sao chép URL HTTPS Render vào:
+Sau khi Render health/API đã đạt, tạo `src/frontend/htdocs/.env` với đúng một dòng:
 
-`src/frontend/htdocs/config/app.php`
-
-Trường:
-
-```php
-'api_base_url' => 'https://<tên-service>.onrender.com',
+```dotenv
+API_BASE_URL=https://hdv-movie-booking.onrender.com
 ```
 
-Sau đó upload **nguyên nội dung** `src/frontend/htdocs/` vào `htdocs/` InfinityFree, gồm `.htaccess` ẩn. Không upload backend, database, migration, test hoặc `.env`.
+Không thêm `/api/v1`, APP_BASE_PATH, APP_BASE_URL hoặc secret. Upload toàn bộ nội dung `src/frontend/htdocs/` vào `htdocs/movie-booking/` của InfinityFree, gồm `.env`, `.env.example` và `.htaccess` ẩn. Không upload backend, database, migration, tests hay file cấu hình Render.
 
 Test từ trình duyệt:
 
@@ -205,7 +215,7 @@ Test từ trình duyệt:
 - Xem phim/suất/ghế.
 - Giữ ghế, thanh toán mô phỏng, lịch sử và vé.
 
-Nếu frontend nhận lỗi API, kiểm tra `api_base_url`, HTTPS, Render logs và `FRONTEND_BASE_URL`.
+Nếu frontend báo lỗi API, kiểm tra `API_BASE_URL`, HTTPS, Render logs và `FRONTEND_BASE_URL`.
 
 ## 10. Lỗi thường gặp
 
@@ -217,6 +227,7 @@ Nếu frontend nhận lỗi API, kiểm tra `api_base_url`, HTTPS, Render logs v
 | `TLS/SSL required` | Thiếu `DB_SSLMODE=require` | Thêm biến và redeploy |
 | `MAIN_TARGET_FINGERPRINT mismatch` | Host/port/user/database sai | Chạy db-inspect local, copy lại targetSha256 |
 | `Health 503` | API chạy nhưng DB chưa kết nối | Xem Runtime log và kiểm tra DB vars |
+| API HTTP 200 nhưng Content-Type HTML, `Class App\Config\Env not found` | Composer classmap được tạo trước khi source vào image | Deploy Dockerfile có bước `composer dump-autoload` sau `COPY src/backend/`; kiểm tra build log |
 | `Gmail invalid_grant` | Refresh token hết hạn/thu hồi | Tạo credential/OAuth mới và cập nhật Render |
 | `502/timeout` | Instance ngủ/cold start | Chờ warm-up hoặc dùng Starter |
 

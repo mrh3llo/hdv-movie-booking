@@ -39,7 +39,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                         <?php endif; ?>
 
                         <p class="text-muted">Nhập email đã đăng ký. Nếu email tồn tại, hệ thống sẽ gửi liên kết đặt lại mật khẩu.</p>
-                        <form method="post" action="/forgot-password" data-loading>
+                        <form method="post" action="<?= \Frontend\app_url('/forgot-password') ?>" data-loading>
                             <?= \Frontend\csrf_field() ?>
                             <div class="form-group">
                                 <label for="email">Email</label>
@@ -47,7 +47,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                             </div>
                             <button type="submit" class="btn btn-primary btn-block">Gửi liên kết</button>
                         </form>
-                        <p class="text-center auth-switch"><a href="/login">Quay lại đăng nhập</a></p>
+                        <p class="text-center auth-switch"><a href="<?= \Frontend\app_url('/login') ?>">Quay lại đăng nhập</a></p>
                     </div>
                 </div>
             </div>

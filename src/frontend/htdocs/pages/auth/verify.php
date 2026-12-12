@@ -41,10 +41,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
                         <?php if (preg_match('/^[a-f0-9]{64}$/', $token) !== 1): ?>
                             <div class="alert alert-warning" role="alert">Liên kết không hợp lệ hoặc đã hết hạn.</div>
-                            <p><a class="btn btn-primary" href="/login">Về trang đăng nhập</a></p>
+                            <p><a class="btn btn-primary" href="<?= \Frontend\app_url('/login') ?>">Về trang đăng nhập</a></p>
                         <?php else: ?>
                             <p>Bấm nút bên dưới để hoàn tất xác minh email. Liên kết chỉ dùng được một lần.</p>
-                            <form method="post" action="/verify" data-loading>
+                            <form method="post" action="<?= \Frontend\app_url('/verify') ?>" data-loading>
                                 <?= \Frontend\csrf_field() ?>
                                 <input type="hidden" name="token" value="<?= \Frontend\e($token) ?>">
                                 <button type="submit" class="btn btn-primary btn-block">Xác minh email</button>

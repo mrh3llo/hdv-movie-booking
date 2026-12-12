@@ -8,7 +8,10 @@ $movie = is_array($response['data'] ?? null) ? $response['data'] : null;
         <div class="alert alert-warning">Không tìm thấy phim.</div>
     <?php else: ?>
         <div class="row">
-            <div class="col-md-8">
+            <div class="col-sm-4">
+                <img class="movie-card__poster" src="<?= \Frontend\e(\Frontend\poster_url($movie['posterUrl'] ?? null)) ?>" alt="Poster phim <?= \Frontend\e((string) $movie['title']) ?>">
+            </div>
+            <div class="col-sm-5">
                 <h1><?= \Frontend\e((string) $movie['title']) ?></h1>
                 <p class="lead"><?= \Frontend\e((string) ($movie['synopsis'] ?? '')) ?></p>
                 <dl class="dl-horizontal">
@@ -18,8 +21,8 @@ $movie = is_array($response['data'] ?? null) ? $response['data'] : null;
                     <dt>Ngôn ngữ</dt><dd><?= \Frontend\e((string) ($movie['language'] ?? '')) ?></dd>
                 </dl>
             </div>
-            <div class="col-md-4">
-                <a class="btn btn-primary btn-lg btn-block" href="/screenings?movieId=<?= rawurlencode((string) $movie['id']) ?>">Chọn suất chiếu</a>
+            <div class="col-sm-3">
+                <a class="btn btn-primary btn-lg btn-block" href="<?= \Frontend\app_url('/screenings') ?>?movieId=<?= rawurlencode((string) $movie['id']) ?>">Chọn suất chiếu</a>
             </div>
         </div>
     <?php endif; ?>

@@ -57,7 +57,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
                         <p class="text-muted">Tài khoản mới có vai trò Khách hàng. Bạn cần xác minh email trước khi đăng nhập.</p>
 
-                        <form method="post" action="/register" data-loading>
+                        <form method="post" action="<?= \Frontend\app_url('/register') ?>" data-loading>
                             <?= \Frontend\csrf_field() ?>
                             <div class="form-group <?= isset($errors['fullName']) ? 'has-error' : '' ?>">
                                 <label for="fullName">Họ và tên</label>
@@ -83,7 +83,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                             <button type="submit" class="btn btn-primary btn-block">Đăng ký</button>
                         </form>
 
-                        <p class="text-center auth-switch">Đã có tài khoản? <a href="/login">Đăng nhập</a></p>
+                        <p class="text-center auth-switch">Đã có tài khoản? <a href="<?= \Frontend\app_url('/login') ?>">Đăng nhập</a></p>
                     </div>
                 </div>
             </div>

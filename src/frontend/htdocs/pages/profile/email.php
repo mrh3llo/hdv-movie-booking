@@ -47,7 +47,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                         <p>Email hiện tại: <strong><?= \Frontend\e($profile['email'] ?? '') ?></strong></p>
                         <p class="text-muted">Sau khi gửi, hệ thống sẽ gửi liên kết xác minh tới địa chỉ mới. Email chỉ được cập nhật khi bạn bấm liên kết đó.</p>
 
-                        <form method="post" action="/profile/email" data-loading>
+                        <form method="post" action="<?= \Frontend\app_url('/profile/email') ?>" data-loading>
                             <?= \Frontend\csrf_field() ?>
                             <div class="form-group <?= isset($fieldErrors['email']) ? 'has-error' : '' ?>">
                                 <label for="email">Email mới</label>
@@ -55,7 +55,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                                 <?php if (isset($fieldErrors['email'])): ?><span class="help-block"><?= \Frontend\e($fieldErrors['email']) ?></span><?php endif; ?>
                             </div>
                             <button type="submit" class="btn btn-primary">Gửi liên kết xác minh</button>
-                            <a class="btn btn-default" href="/profile">Hủy</a>
+                            <a class="btn btn-default" href="<?= \Frontend\app_url('/profile') ?>">Hủy</a>
                         </form>
                     </div>
                 </div>

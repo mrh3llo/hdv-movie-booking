@@ -16,8 +16,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !Session::verifyCsrf($_P
     exit;
 }
 
-$requestPath = parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
-$requestPath = is_string($requestPath) ? trim(rawurldecode($requestPath), '/') : '';
+$requestUri = (string) ($_SERVER['REQUEST_URI'] ?? '');
+$requestPath = parse_url($requestUri, PHP_URL_PATH);
+if (!is_string($requestPath) || $requestPath === '') {
+    $requestPath = (string) ($_SERVER['SCRIPT_NAME'] ?? '/');
+}
+$requestPath = rawurldecode($requestPath);
+$basePath = (string) ($config['app']['base_path'] ?? '');
+if ($basePath !== '' && ($requestPath === $basePath || str_starts_with($requestPath, $basePath . '/'))) {
+    $requestPath = substr($requestPath, strlen($basePath));
+}
+$requestPath = trim($requestPath, '/');
+$requestPath = $requestPath === 'index.php' ? '' : $requestPath;
 $queryPage = isset($_GET['page']) && is_string($_GET['page']) ? $_GET['page'] : null;
 $page = $queryPage ?? $requestPath;
 $page = $page === '' ? 'home' : $page;
@@ -37,14 +47,15 @@ $routes = [
     'movies' => ['file' => 'movies.php', 'title' => 'Phim'],
     'movie' => ['file' => 'movie.php', 'title' => 'Chi tiết phim'],
     'cinemas' => ['file' => 'cinemas.php', 'title' => 'Rạp chiếu'],
+    'cinema' => ['file' => 'cinema.php', 'title' => 'Chi tiết rạp'],
     'screenings' => ['file' => 'screenings.php', 'title' => 'Suất chiếu'],
     'seat-selection' => ['file' => 'booking/seat-selection.php', 'title' => 'Chọn ghế'],
     'checkout' => ['file' => 'booking/checkout.php', 'title' => 'Thanh toán mô phỏng'],
     'history' => ['file' => 'booking/history.php', 'title' => 'Lịch sử đặt vé'],
     'tickets' => ['file' => 'booking/tickets.php', 'title' => 'Vé điện tử'],
-    'admin/catalog' => ['file' => 'admin/catalog.php', 'title' => 'Quản trị danh mục', 'admin' => true],
-    'admin/bookings' => ['file' => 'admin/bookings.php', 'title' => 'Quản trị đơn và vé', 'admin' => true],
-    'admin/users' => ['file' => 'admin/users.php', 'title' => 'Quản trị người dùng', 'admin' => true],
+    'admin/users' => ['file' => 'admin/users.php', 'title' => 'Quản trị người dùng', 'admin' => true, 'roles' => ['ADMIN']],
+    'admin/catalog' => ['file' => 'admin/catalog.php', 'title' => 'Quản trị danh mục', 'admin' => true, 'roles' => ['ADMIN', 'STAFF']],
+    'admin/bookings' => ['file' => 'admin/bookings.php', 'title' => 'Quản trị đơn và vé', 'admin' => true, 'roles' => ['ADMIN', 'STAFF']],
 ];
 
 if (!isset($routes[$page])) {
@@ -64,7 +75,9 @@ if (($routes[$page]['admin'] ?? false) === true) {
         Session::flash('warning', 'Vui lòng đăng nhập bằng tài khoản quản trị.');
         \Frontend\redirect('/login?next=' . rawurlencode('/admin/users'));
     }
-    if (!Session::isAdmin()) {
+    $allowedRoles = $routes[$page]['roles'] ?? ['ADMIN'];
+    $role = (string) (Session::user()['role'] ?? '');
+    if (!in_array($role, $allowedRoles, true)) {
         http_response_code(403);
         $title = 'Không có quyền truy cập';
         $errorTitle = 'Không có quyền truy cập';

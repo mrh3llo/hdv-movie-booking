@@ -16,6 +16,7 @@ $sessionPath = sys_get_temp_dir() . '/cinema-account-sessions-' . bin2hex(random
 mkdir($sessionPath, 0700, true);
 $environment = array_merge(getenv(), [
     'APP_ENV' => 'test', 'MAIL_PROVIDER' => 'file', 'MAIL_OUTBOX_DIR' => $run,
+    'APP_BASE_PATH' => '/', 'APP_BASE_URL' => 'http://127.0.0.1:8191',
     'API_BASE_URL' => 'http://127.0.0.1:8190', 'FRONTEND_BASE_URL' => 'http://127.0.0.1:8191',
     'TEST_RUN_ID' => $testRunId,
 ]);
@@ -139,20 +140,25 @@ try {
     [$status] = $request('GET', '/api.php?path=https://evil.example');
     $check($status === 404, 'Proxy từ chối URL tùy ý');
     [$status, , $headers] = $request('GET', '/profile');
-    $check($status === 302 && str_starts_with($headers['location'] ?? '', '/login'), 'Khách chưa đăng nhập được chuyển về đăng nhập');
+    $check($status === 302 && str_starts_with($headers['location'] ?? '', '/login'),
+        'Khách chưa đăng nhập được chuyển về đăng nhập (HTTP ' . $status . ', Location: ' . ($headers['location'] ?? 'trống') . ')');
 
     if ($securityOnly) {
         foreach (['/bootstrap.php', '/bootstrap.php/extra', '/config/app.php', '/lib/Session.php',
             '/pages/profile/index.php', '/layouts/main.php', '/components/', '/.htaccess', '/.env',
-            '/assets/../../backend/.env', '/%63onfig/app.php', '/lib%2fhelpers.php'] as $path) {
+            '/assets/../../backend/.env', '/.env.example', '/%63onfig/app.php', '/lib%2fhelpers.php'] as $path) {
             [$status] = $request('GET', $path);
             $check($status === 403, 'Chặn HTTP nội bộ ' . $path);
         }
-        foreach (['css/app.css' => 'text/css', 'js/app.js' => 'javascript',
+        foreach (['js/app.js' => 'javascript',
             'img/poster-fallback.svg' => 'image/svg', 'vendor/bootstrap.min.css' => 'text/css',
             'vendor/bootstrap.min.js' => 'javascript', 'vendor/jquery.min.js' => 'javascript'] as $asset => $type) {
             [$status, $body, $headers] = $request('GET', '/assets/' . $asset);
             $check($status === 200 && strlen($body) > 100 && str_contains($headers['content-type'] ?? '', $type), 'Tải asset ' . $asset);
+        }
+        foreach (['tokens.css', 'base.css', 'components.css', 'layout.css', 'customer.css', 'admin.css', 'responsive.css'] as $asset) {
+            [$status, $body, $headers] = $request('GET', '/assets/css/' . $asset);
+            $check($status === 200 && strlen($body) > 20 && str_contains($headers['content-type'] ?? '', 'text/css'), 'Tải CSS design system ' . $asset);
         }
         [$status] = $request('GET', '/khong-ton-tai');
         $check($status === 404, 'Route lạ trả 404');
@@ -190,9 +196,13 @@ try {
         proc_close($processes[0]);
         array_shift($processes);
         [$status, $body] = $request('GET', '/api.php?path=health');
-        $check($status === 502 && (json_decode($body, true)['error']['code'] ?? '') === 'API_UNAVAILABLE', 'API mất kết nối trả 502 có cấu trúc');
+        $errorCode = json_decode($body, true)['error']['code'] ?? '';
+        $unavailable = $status === 502 && $errorCode === 'API_UNAVAILABLE';
+        $check($unavailable, 'API mất kết nối trả 502 có cấu trúc'
+            . ($unavailable ? '' : ' (HTTP ' . $status . ', mã ' . (string) $errorCode . ')'));
         [$status, $body] = $request('GET', '/');
-        $check($status === 200 && str_contains($body, 'Không kết nối được API.') && !str_contains($body, 'Fatal error'), 'Trang chủ hiển thị lỗi khi API mất kết nối');
+        $check($status === 200 && str_contains($body, 'Không thể kết nối tới API Render.')
+            && !str_contains($body, 'Fatal error'), 'Trang chủ hiển thị lỗi khi API mất kết nối');
     }
 
     if (!$securityOnly) {

@@ -46,9 +46,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
                         <?php if (preg_match('/^[a-f0-9]{64}$/', $token) !== 1): ?>
                             <div class="alert alert-warning" role="alert">Liên kết không hợp lệ hoặc đã hết hạn.</div>
-                            <p><a class="btn btn-primary" href="/forgot-password">Yêu cầu liên kết mới</a></p>
+                            <p><a class="btn btn-primary" href="<?= \Frontend\app_url('/forgot-password') ?>">Yêu cầu liên kết mới</a></p>
                         <?php else: ?>
-                            <form method="post" action="/reset-password" data-loading>
+                            <form method="post" action="<?= \Frontend\app_url('/reset-password') ?>" data-loading>
                                 <?= \Frontend\csrf_field() ?>
                                 <input type="hidden" name="token" value="<?= \Frontend\e($token) ?>">
                                 <div class="form-group">

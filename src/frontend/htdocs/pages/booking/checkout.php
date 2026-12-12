@@ -20,13 +20,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 }
 ?>
 <div class="container page-content">
+    <ol class="booking-stepper" aria-label="Tiến trình đặt vé">
+        <li><span class="step-dot">1</span><br>Suất chiếu</li>
+        <li><span class="step-dot">2</span><br>Ghế</li>
+        <li class="is-active"><span class="step-dot">3</span><br>Thanh toán</li>
+        <li><span class="step-dot">4</span><br>Vé</li>
+    </ol>
     <h1>Thanh toán mô phỏng</h1>
     <div class="alert alert-info">Kết quả thanh toán do máy chủ quyết định. Không cần chuyển khoản hoặc nhập thẻ.</div>
     <?php $expiresAt = isset($_GET['holdExpiresAt']) ? (string) $_GET['holdExpiresAt'] : ''; ?>
     <?php if ($expiresAt !== ''): ?>
         <div class="alert alert-warning">Thời gian giữ ghế còn lại: <strong id="hold-countdown" data-expires-at="<?= \Frontend\e($expiresAt) ?>">--:--</strong></div>
     <?php endif; ?>
-    <form method="post" action="/checkout?bookingId=<?= rawurlencode($bookingId) ?>">
+    <form method="post" action="<?= \Frontend\app_url('/checkout') ?>?bookingId=<?= rawurlencode($bookingId) ?>">
         <?= \Frontend\csrf_field() ?>
         <input type="hidden" name="idempotencyKey" value="demo-<?= bin2hex(random_bytes(8)) ?>">
         <button id="payment-submit" class="btn btn-success btn-lg" type="submit">Xác nhận thanh toán mô phỏng</button>

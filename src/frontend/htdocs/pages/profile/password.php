@@ -51,7 +51,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                             <div class="alert alert-danger" role="alert"><?= \Frontend\e($error) ?></div>
                         <?php endif; ?>
 
-                        <form method="post" action="/profile/password" data-loading>
+                        <form method="post" action="<?= \Frontend\app_url('/profile/password') ?>" data-loading>
                             <?= \Frontend\csrf_field() ?>
                             <div class="form-group <?= isset($fieldErrors['currentPassword']) ? 'has-error' : '' ?>">
                                 <label for="currentPassword">Mật khẩu hiện tại</label>
@@ -69,7 +69,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                                 <input type="password" class="form-control" id="confirmPassword" name="confirmPassword" minlength="8" maxlength="72" required autocomplete="new-password">
                             </div>
                             <button type="submit" class="btn btn-primary">Đổi mật khẩu</button>
-                            <a class="btn btn-default" href="/profile">Hủy</a>
+                            <a class="btn btn-default" href="<?= \Frontend\app_url('/profile') ?>">Hủy</a>
                         </form>
                     </div>
                 </div>

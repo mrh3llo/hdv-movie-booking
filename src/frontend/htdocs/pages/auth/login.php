@@ -60,7 +60,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                             <div class="alert alert-danger" role="alert"><?= \Frontend\e($generalError) ?></div>
                         <?php endif; ?>
 
-                        <form method="post" action="/login" data-loading>
+                        <form method="post" action="<?= \Frontend\app_url('/login') ?>" data-loading>
                             <?= \Frontend\csrf_field() ?>
                             <input type="hidden" name="next" value="<?= \Frontend\e($next) ?>">
                             <div class="form-group">
@@ -75,7 +75,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                         </form>
 
                         <?php if ($generalError !== null && str_contains($generalError, 'xác minh')): ?>
-                            <form method="post" action="/login" class="resend-form">
+                            <form method="post" action="<?= \Frontend\app_url('/login') ?>" class="resend-form">
                                 <?= \Frontend\csrf_field() ?>
                                 <input type="hidden" name="action" value="resend">
                                 <input type="hidden" name="email" value="<?= \Frontend\e($emailValue) ?>">
@@ -84,9 +84,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                         <?php endif; ?>
 
                         <p class="text-center auth-switch">
-                            <a href="/forgot-password">Quên mật khẩu?</a>
+                            <a href="<?= \Frontend\app_url('/forgot-password') ?>">Quên mật khẩu?</a>
                             <span class="text-muted">·</span>
-                            Chưa có tài khoản? <a href="/register">Đăng ký</a>
+                            Chưa có tài khoản? <a href="<?= \Frontend\app_url('/register') ?>">Đăng ký</a>
                         </p>
                     </div>
                 </div>

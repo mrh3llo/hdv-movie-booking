@@ -1,0 +1,68 @@
+body.admin-theme .table-striped > tbody > tr:nth-of-type(odd) {
+  background: #F8FAFC;
+}
+
+body.admin-theme .table-hover > tbody > tr:hover {
+  background: #EFF6FF;
+}
+
+body.admin-theme .panel,
+body.admin-theme .well {
+  box-shadow: none;
+}
+
+.admin-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.admin-stat-card {
+  min-height: 120px;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: #FFFFFF;
+}
+
+.admin-stat-card strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 28px;
+}
+
+.admin-filter {
+  margin-bottom: 20px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: #FFFFFF;
+}
+
+.status-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.status-indicator::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-text-secondary);
+}
+
+.status-indicator.is-success::before {
+  background: var(--color-success);
+}
+
+.status-indicator.is-warning::before {
+  background: var(--color-warning);
+}
+
+.status-indicator.is-danger::before {
+  background: var(--color-danger);
+}

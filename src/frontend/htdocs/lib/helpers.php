@@ -9,9 +9,59 @@ function e(mixed $value): string
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+function app_url(string $path = '/', bool $absolute = false): string
+{
+    if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $path) === 1 || str_starts_with($path, '//')) {
+        return $path;
+    }
+
+    $basePath = defined('APP_BASE_PATH') ? APP_BASE_PATH : '';
+    $basePath = $basePath === '/' ? '' : rtrim($basePath, '/');
+    $path = '/' . ltrim($path, '/');
+
+    if ($basePath !== '' && ($path === $basePath || str_starts_with($path, $basePath . '/'))) {
+        $localUrl = $path;
+    } else {
+        $localUrl = $basePath . $path;
+    }
+
+    if (!$absolute) {
+        return $localUrl;
+    }
+
+    $baseUrl = defined('APP_BASE_URL') ? rtrim(APP_BASE_URL, '/') : '';
+    if ($baseUrl === '') {
+        return $localUrl;
+    }
+
+    $baseUrlPath = (string) parse_url($baseUrl, PHP_URL_PATH);
+    if ($baseUrlPath !== '' && ($path === $baseUrlPath || str_starts_with($path, rtrim($baseUrlPath, '/') . '/'))) {
+        return $baseUrl . substr($path, strlen(rtrim($baseUrlPath, '/')));
+    }
+
+    return $baseUrl . $path;
+}
+
+function asset_url(string $path): string
+{
+    return app_url('/assets/' . ltrim($path, '/'));
+}
+
 function asset(string $path): string
 {
-    return '/assets/' . ltrim($path, '/');
+    return asset_url($path);
+}
+
+/**
+ * Tạo URL cùng origin cho endpoint proxy API của website.
+ *
+ * @param array<string, scalar|null> $query
+ */
+function api_proxy_url(string $path, array $query = []): string
+{
+    $query = ['path' => ltrim($path, '/')] + $query;
+
+    return app_url('/api.php') . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
 }
 
 /**
@@ -57,7 +107,7 @@ function format_datetime(?string $iso): string
 
 function redirect(string $path): never
 {
-    header('Location: ' . $path);
+    header('Location: ' . app_url($path));
     exit;
 }
 

@@ -71,10 +71,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                             <dd><?= \Frontend\e(\Frontend\format_datetime($profile['createdAt'] ?? null)) ?></dd>
                         </dl>
                         <?php if (Session::isAdmin()): ?>
-                            <a class="btn btn-default btn-block" href="/admin/users">Quản trị người dùng</a>
+                            <a class="btn btn-default btn-block" href="<?= \Frontend\app_url('/admin/users') ?>">Quản trị người dùng</a>
                         <?php endif; ?>
-                        <a class="btn btn-default btn-block" href="/profile/password">Đổi mật khẩu</a>
-                        <a class="btn btn-default btn-block" href="/profile/email">Đổi email</a>
+                        <a class="btn btn-default btn-block" href="<?= \Frontend\app_url('/profile/password') ?>">Đổi mật khẩu</a>
+                        <a class="btn btn-default btn-block" href="<?= \Frontend\app_url('/profile/email') ?>">Đổi email</a>
                     </div>
                 </div>
             </div>
@@ -87,7 +87,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                             <div class="alert alert-danger" role="alert"><?= \Frontend\e($generalError) ?></div>
                         <?php endif; ?>
 
-                        <form method="post" action="/profile" data-loading>
+                        <form method="post" action="<?= \Frontend\app_url('/profile') ?>" data-loading>
                             <?= \Frontend\csrf_field() ?>
                             <div class="form-group <?= isset($fieldErrors['fullName']) ? 'has-error' : '' ?>">
                                 <label for="fullName">Họ và tên</label>

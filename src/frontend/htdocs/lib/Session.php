@@ -124,8 +124,7 @@ final class Session
         if (self::user() === null || self::token() === null) {
             self::flash('warning', 'Vui lòng đăng nhập để tiếp tục.');
             $next = (string) ($_SERVER['REQUEST_URI'] ?? '/');
-            header('Location: ' . $loginPath . '?next=' . rawurlencode($next));
-            exit;
+            redirect($loginPath . '?next=' . rawurlencode($next));
         }
     }
 }

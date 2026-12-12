@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 putenv('APP_ENV=test');
 putenv('API_BASE_URL=http://127.0.0.1:8080');
+putenv('APP_BASE_PATH=');
+putenv('APP_BASE_URL=http://127.0.0.1:8081');
 $_ENV['APP_ENV'] = $_SERVER['APP_ENV'] = 'test';
 
 /**
  * Smoke test website Phase 01.
  *
  * Khởi động API (8080) và website (8081) tạm thời, kiểm tra:
- * - trang chủ trả 200 và hiển thị trạng thái API/DB thật;
+ * - kiểm tra domain root và /movie-booking/ với API thật hoặc fixture cục bộ;
  * - proxy same-origin /api.php chỉ cho phép danh sách endpoint;
  * - tệp tĩnh /assets/* trả đúng MIME, chặn path traversal;
  * - đường dẫn lạ trả 404;
@@ -31,7 +33,7 @@ mkdir($sessionDirectory, 0700, true);
  * @param list<string> $arguments
  * @return array{process: resource, port: int}
  */
-function start_server(string $php, array $arguments, int $port): array
+function start_server(string $php, array $arguments, int $port, ?array $environment = null): array
 {
     $probe = @fsockopen('127.0.0.1', $port, $errorNumber, $errorMessage, 0.2);
     if (is_resource($probe)) {
@@ -47,7 +49,8 @@ function start_server(string $php, array $arguments, int $port): array
             2 => ['file', dirname(__DIR__, 2) . '/logs/cinema-smoke-' . $port . '.log', 'a'],
         ],
         $pipes,
-        dirname(__DIR__, 3)
+        dirname(__DIR__, 3),
+        $environment
     );
 
     if (!is_resource($process)) {
@@ -113,6 +116,20 @@ try {
     ], 8080);
 
     $servers[] = start_server($php, [
+        '-S',
+        '127.0.0.1:8083',
+        '-t',
+        $root . DIRECTORY_SEPARATOR . 'frontend' . DIRECTORY_SEPARATOR . 'tests',
+        $root . DIRECTORY_SEPARATOR . 'frontend' . DIRECTORY_SEPARATOR . 'tests' . DIRECTORY_SEPARATOR . 'api-fixture.php',
+    ], 8083);
+
+    $subdirectoryEnvironment = array_merge(getenv(), [
+        'APP_ENV' => 'test',
+        'TEST_BASE_PATH' => '/movie-booking',
+        'API_BASE_URL' => 'http://127.0.0.1:8083',
+    ]);
+    unset($subdirectoryEnvironment['APP_BASE_PATH'], $subdirectoryEnvironment['APP_BASE_URL']);
+    $servers[] = start_server($php, [
         '-d',
         'session.save_path=' . $sessionDirectory,
         '-S',
@@ -122,22 +139,43 @@ try {
         $root . DIRECTORY_SEPARATOR . 'frontend' . DIRECTORY_SEPARATOR . 'tests' . DIRECTORY_SEPARATOR . 'router.php',
     ], 8081);
 
+    $servers[] = start_server($php, [
+        '-d',
+        'session.save_path=' . $sessionDirectory,
+        '-S',
+        '127.0.0.1:8082',
+        '-t',
+        $root . DIRECTORY_SEPARATOR . 'frontend' . DIRECTORY_SEPARATOR . 'htdocs',
+        $root . DIRECTORY_SEPARATOR . 'frontend' . DIRECTORY_SEPARATOR . 'tests' . DIRECTORY_SEPARATOR . 'router.php',
+    ], 8082, $subdirectoryEnvironment);
+
     $results = [];
     $base = 'http://127.0.0.1:8081';
+    require $root . DIRECTORY_SEPARATOR . 'frontend' . DIRECTORY_SEPARATOR . 'htdocs' . DIRECTORY_SEPARATOR . 'bootstrap.php';
+    report(
+        'URL helper hỗ trợ domain root và giữ nguyên URL API ngoài',
+        \Frontend\app_url('/login') === '/login'
+            && \Frontend\asset_url('vendor/bootstrap.min.css') === '/assets/vendor/bootstrap.min.css'
+            && \Frontend\api_proxy_url('health') === '/api.php?path=health'
+            && \Frontend\app_url('https://api.example.test/health') === 'https://api.example.test/health',
+        'app_url/asset_url/api_proxy_url sai cấu hình domain root.',
+        $results
+    );
 
     $home = http_get($base . '/');
     report(
-        'Trang chủ trả 200 và đọc được trạng thái API',
+        'Trang chủ mới trả 200 và hiển thị hero',
         $home['status'] === 200
-            && str_contains($home['body'], 'Đang hoạt động')
-            && str_contains($home['body'], $backendConfig['app']['version']),
+            && str_contains($home['body'], 'Trải nghiệm điện ảnh')
+            && str_contains($home['body'], 'movie-grid'),
         'status=' . $home['status'],
         $results
     );
     report(
-        'Trang chủ hiển thị trạng thái DB kết nối tốt',
-        str_contains($home['body'], 'Kết nối tốt'),
-        'Không thấy nhãn DB kết nối tốt.',
+        'Trang chủ có tải mục phim và rạp',
+        str_contains($home['body'], 'Phim đang chiếu')
+            && str_contains($home['body'], 'Hệ thống rạp'),
+        'Không thấy các section dữ liệu API.',
         $results
     );
     report(
@@ -172,7 +210,7 @@ try {
         $results
     );
 
-    $css = http_get($base . '/assets/css/app.css');
+    $css = http_get($base . '/assets/css/tokens.css');
     report(
         'Tệp CSS trả đúng MIME',
         $css['status'] === 200 && str_contains($css['type'], 'text/css'),
@@ -209,6 +247,71 @@ try {
         'Chặn path traversal qua /assets',
         in_array($traversal['status'], [403, 404], true),
         'status=' . $traversal['status'],
+        $results
+    );
+
+    $subdirectoryBase = 'http://127.0.0.1:8082/movie-booking';
+    $subdirectoryHome = http_get($subdirectoryBase . '/');
+    $subdirectoryAssets = str_contains($subdirectoryHome['body'], 'href="/movie-booking/assets/vendor/bootstrap.min.css"')
+        && str_contains($subdirectoryHome['body'], 'src="/movie-booking/assets/vendor/jquery.min.js"')
+        && str_contains($subdirectoryHome['body'], 'href="/movie-booking/movies"')
+        && !str_contains($subdirectoryHome['body'], 'href="/movie-booking/movie-booking/');
+    report(
+        'Subdirectory homepage tạo asset và navigation URLs chính xác',
+        $subdirectoryHome['status'] === 200 && $subdirectoryAssets,
+        'status=' . $subdirectoryHome['status'],
+        $results
+    );
+    foreach (['vendor/bootstrap.min.css', 'css/tokens.css', 'css/base.css', 'css/components.css',
+        'css/layout.css', 'css/customer.css', 'css/admin.css', 'css/responsive.css'] as $asset) {
+        $response = http_get($subdirectoryBase . '/assets/' . $asset);
+        report(
+            'Subdirectory asset tải đúng: ' . $asset,
+            $response['status'] === 200 && str_contains($response['type'], 'text/css'),
+            'status=' . $response['status'] . ' type=' . $response['type'],
+            $results
+        );
+    }
+    foreach (['vendor/jquery.min.js', 'vendor/bootstrap.min.js', 'js/app.js'] as $asset) {
+        $response = http_get($subdirectoryBase . '/assets/' . $asset);
+        report(
+            'Subdirectory JavaScript tải đúng: ' . $asset,
+            $response['status'] === 200 && (str_contains($response['type'], 'javascript') || str_contains($response['type'], 'text/javascript')),
+            'status=' . $response['status'] . ' type=' . $response['type'],
+            $results
+        );
+    }
+    $subdirectoryLogin = http_get($subdirectoryBase . '/login');
+    report(
+        'Form và liên kết đăng nhập dùng base path',
+        $subdirectoryLogin['status'] === 200
+            && str_contains($subdirectoryLogin['body'], 'action="/movie-booking/login"')
+            && str_contains($subdirectoryLogin['body'], 'href="/movie-booking/register"'),
+        'status=' . $subdirectoryLogin['status'],
+        $results
+    );
+    foreach (['/', '/index.php', '/movies', '/login', '/index.php?page=login'] as $route) {
+        $response = http_get($subdirectoryBase . $route);
+        report(
+            'Subdirectory route hoạt động: ' . ($route === '/' ? 'home' : $route),
+            $response['status'] === 200 && !str_contains($response['body'], 'Không tìm thấy trang'),
+            'status=' . $response['status'],
+            $results
+        );
+    }
+    $subdirectoryProxy = http_get($subdirectoryBase . '/api.php?path=health');
+    $subdirectoryProxyJson = json_decode($subdirectoryProxy['body'], true);
+    report(
+        'API proxy cùng origin hoạt động trong subdirectory',
+        $subdirectoryProxy['status'] === 200 && ($subdirectoryProxyJson['data']['status'] ?? null) === 'ok',
+        'status=' . $subdirectoryProxy['status'],
+        $results
+    );
+    $subdirectoryNotFound = http_get($subdirectoryBase . '/khong-ton-tai');
+    report(
+        'Route không tồn tại trong subdirectory trả 404',
+        $subdirectoryNotFound['status'] === 404,
+        'status=' . $subdirectoryNotFound['status'],
         $results
     );
 

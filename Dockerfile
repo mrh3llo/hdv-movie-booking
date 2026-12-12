@@ -18,6 +18,8 @@ RUN cd /var/www/app/src/backend \
     && composer install --no-dev --optimize-autoloader --classmap-authoritative --no-interaction --no-progress --no-scripts
 
 COPY src/backend/ /var/www/app/src/backend/
+RUN cd /var/www/app/src/backend \
+    && composer dump-autoload --no-dev --optimize --classmap-authoritative --no-interaction --no-scripts
 COPY src/database/fixtures/ /var/www/app/src/database/fixtures/
 COPY src/backend/docker/start.sh /usr/local/bin/start-cinema-api
 COPY src/backend/docker/apache.conf /etc/apache2/sites-available/000-default.conf

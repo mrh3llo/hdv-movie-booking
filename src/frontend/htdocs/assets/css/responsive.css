@@ -1,0 +1,91 @@
+@media (max-width: 1199px) {
+  .movie-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .admin-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 991px) {
+  .navbar-cinema .navbar-nav > li > a,
+  .navbar-cinema .navbar-brand,
+  .navbar-cinema .navbar-text {
+    line-height: 44px;
+  }
+
+  .admin-sidebar {
+    position: static;
+    width: 100%;
+  }
+
+  .admin-main {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .navbar-cinema .navbar-brand,
+  .navbar-cinema .navbar-nav > li > a {
+    min-height: 44px;
+  }
+
+  .navbar-cinema .navbar-collapse {
+    max-height: calc(100vh - 56px);
+  }
+
+  .hero-cinema {
+    min-height: 360px;
+  }
+
+  .quick-booking {
+    margin-top: 16px;
+  }
+
+  .movie-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .movie-card__body {
+    padding: 12px;
+  }
+
+  .booking-stepper {
+    font-size: 12px;
+  }
+
+  .seat-row {
+    grid-template-columns: 24px repeat(12, 44px);
+  }
+
+  .admin-topbar {
+    height: auto;
+  }
+
+  .admin-content {
+    padding: 16px;
+  }
+
+  .admin-stat-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 420px) {
+  .movie-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .container {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .btn,
+  .form-control,
+  .screening-time {
+    min-height: 44px;
+  }
+}

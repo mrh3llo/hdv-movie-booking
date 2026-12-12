@@ -1,0 +1,128 @@
+.navbar-cinema {
+  min-height: var(--header-height);
+  margin-bottom: 0;
+  border: 0;
+  background: rgba(15, 17, 23, .98);
+}
+
+.navbar-cinema .navbar-brand,
+.navbar-cinema .navbar-nav > li > a,
+.navbar-cinema .navbar-text {
+  min-height: var(--header-height);
+  line-height: var(--header-height);
+  padding-top: 0;
+  padding-bottom: 0;
+  color: var(--color-text-primary);
+}
+
+.navbar-cinema .navbar-brand {
+  font-weight: 700;
+}
+
+.navbar-cinema .navbar-nav > li > a:hover,
+.navbar-cinema .navbar-nav > li > a:focus {
+  background: var(--color-surface-elevated);
+  color: #FFFFFF;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: #FFFFFF;
+  line-height: 1;
+}
+
+.logout-form {
+  margin: 0;
+}
+
+.admin-logout {
+  display: inline;
+}
+
+.logout-form .navbar-btn {
+  min-height: var(--touch-target);
+  color: var(--color-text-primary);
+  border: 0;
+  background: transparent;
+}
+
+.site-footer {
+  margin-top: var(--space-12);
+  padding: var(--space-8) 0;
+  border-top: 1px solid var(--color-border);
+  background: #090A0E;
+  color: var(--color-text-secondary);
+}
+
+.site-footer strong {
+  color: var(--color-text-primary);
+}
+
+.admin-shell {
+  min-height: 100vh;
+  background: var(--color-background);
+}
+
+.admin-sidebar {
+  position: fixed;
+  z-index: 1030;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--sidebar-width);
+  background: var(--color-sidebar, #191C24);
+  color: #F9FAFB;
+  overflow-y: auto;
+}
+
+.admin-sidebar .brand {
+  display: block;
+  height: var(--admin-topbar-height);
+  padding: 18px 20px;
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+.admin-sidebar .nav > li > a {
+  min-height: 44px;
+  color: #D1D5DB;
+  border-radius: 6px;
+  margin: 3px 10px;
+  padding: 11px 12px;
+}
+
+.admin-sidebar .nav > li > a:hover,
+.admin-sidebar .nav > li > a:focus,
+.admin-sidebar .nav > li.active > a {
+  background: #242833;
+  color: #FFFFFF;
+}
+
+.admin-main {
+  margin-left: var(--sidebar-width);
+  min-height: 100vh;
+}
+
+.admin-topbar {
+  height: var(--admin-topbar-height);
+  padding: 10px 24px;
+  background: #FFFFFF;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.admin-content {
+  padding: 24px;
+}
+
+.breadcrumbs {
+  margin-bottom: 16px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+}

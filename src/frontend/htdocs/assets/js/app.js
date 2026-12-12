@@ -57,6 +57,58 @@
     });
 })(jQuery);
 
+(function ($) {
+    'use strict';
+
+    $(function () {
+        var $seatMap = $('.seat-map');
+        if (!$seatMap.length) {
+            return;
+        }
+
+        function refreshSelection() {
+            var $checked = $seatMap.find('input[name="seatIds[]"]:checked');
+            var names = [];
+            var total = 0;
+
+            $checked.each(function () {
+                var $label = $(this).closest('.seat-toggle');
+                names.push($label.data('seat'));
+                total += parseInt($label.data('price'), 10) || 0;
+                $label.addClass('is-selected');
+            });
+
+            $seatMap.find('.seat-toggle').not($checked.closest('.seat-toggle')).removeClass('is-selected');
+            $('#selected-seats').text(names.length ? names.join(', ') : 'Chưa chọn');
+            $('#selected-total').text(total.toLocaleString('vi-VN') + ' ₫');
+            $('#hold-submit').prop('disabled', names.length === 0);
+
+            if ($checked.length >= 8) {
+                $seatMap.find('input[name="seatIds[]"]:not(:checked)').prop('disabled', true)
+                    .closest('.seat-toggle').addClass('disabled');
+            } else {
+                $seatMap.find('input[name="seatIds[]"]:not(:checked)').each(function () {
+                    var $input = $(this);
+                    var $label = $input.closest('.seat-toggle');
+                    if (!$label.hasClass('is-held') && !$label.hasClass('is-sold') && !$label.hasClass('is-unavailable')) {
+                        $input.prop('disabled', false);
+                        $label.removeClass('disabled');
+                    }
+                });
+            }
+        }
+
+        $seatMap.on('change', 'input[name="seatIds[]"]', refreshSelection);
+        refreshSelection();
+
+        $('#hold-submit').on('click', function () {
+            if (!$seatMap.find('input[name="seatIds[]"]:checked').length) {
+                return false;
+            }
+        });
+    });
+})(jQuery);
+
 /* Đếm ngược thời gian giữ ghế ở trang thanh toán. */
 (function ($) {
     'use strict';
