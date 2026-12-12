@@ -10,41 +10,66 @@ use App\Support\Request;
 use App\Support\Response;
 use App\Support\Router;
 
-$config = require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'bootstrap.php';
+error_reporting(E_ALL);
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
 
-$logger = new Logger($config['logging']['dir'], $config['logging']['level']);
-$database = new Database($config['db'], $config['app']['env']);
-$router = new Router();
-
-$registerRoutes = require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'routes' . DIRECTORY_SEPARATOR . 'api.php';
-$registerRoutes($router, $config, $database, $logger);
-
-$request = Request::capture();
-$accessLog = new AccessLogMiddleware($logger);
+$requestId = null;
+$headOnly = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'HEAD';
 
 try {
-    $response = $accessLog->handle($request, static fn (Request $current): Response => $router->dispatch($current));
-} catch (ApiException $exception) {
-    $response = Response::error(
-        $exception->status,
-        $exception->errorCode,
-        $exception->getMessage(),
-        $exception->details,
-        $exception->headers
-    )->withHeader('X-Request-Id', $request->requestId());
+    $config = require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'bootstrap.php';
+
+    $logger = new Logger($config['logging']['dir'], $config['logging']['level']);
+    $database = new Database($config['db'], $config['app']['env']);
+    $router = new Router();
+
+    $registerRoutes = require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'routes' . DIRECTORY_SEPARATOR . 'api.php';
+    $registerRoutes($router, $config, $database, $logger);
+
+    $request = Request::capture();
+    $requestId = $request->requestId();
+    $accessLog = new AccessLogMiddleware($logger);
+
+    try {
+        $response = $accessLog->handle($request, static fn (Request $current): Response => $router->dispatch($current));
+    } catch (ApiException $exception) {
+        $response = Response::error(
+            $exception->status,
+            $exception->errorCode,
+            $exception->getMessage(),
+            $exception->details,
+            $exception->headers
+        )->withHeader('X-Request-Id', $requestId);
+    }
+
+    $response->send($headOnly);
 } catch (Throwable $exception) {
-    $logger->error('unhandled_exception', [
-        'requestId' => $request->requestId(),
+    $requestId ??= bin2hex(random_bytes(16));
+    $diagnostic = [
+        'requestId' => $requestId,
         'exception' => $exception::class,
         'file' => basename($exception->getFile()),
         'line' => $exception->getLine(),
-    ]);
+    ];
+    error_log('cinema-api: unhandled_exception ' . json_encode($diagnostic, JSON_UNESCAPED_SLASHES));
 
-    $response = Response::error(
-        500,
-        'INTERNAL_ERROR',
-        'Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.'
-    )->withHeader('X-Request-Id', $request->requestId());
+    if (class_exists(Response::class)) {
+        Response::error(
+            500,
+            'INTERNAL_ERROR',
+            'Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.'
+        )->withHeader('X-Request-Id', $requestId)->send($headOnly);
+
+        return;
+    }
+
+    http_response_code(500);
+    header('Content-Type: application/json; charset=utf-8');
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: no-store');
+    header('X-Request-Id: ' . $requestId);
+    if (!$headOnly) {
+        echo '{"error":{"code":"INTERNAL_ERROR","message":"Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau."}}';
+    }
 }
-
-$response->send($request->method() === 'HEAD');

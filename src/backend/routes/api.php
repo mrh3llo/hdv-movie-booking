@@ -50,6 +50,7 @@ return static function (
     $adminCatalogService = static fn (): AdminCatalogService => new AdminCatalogService($database->pdo());
 
     $router->get('/health', [$health, 'show']);
+    $router->get('/api/v1/health', [$health, 'show']);
     $router->get('/api/v1', [$info, 'show']);
 
     $router->get('/api/v1/provinces', static fn (Request $request): Response => (new ProvinceController($provinceService()))->index($request));

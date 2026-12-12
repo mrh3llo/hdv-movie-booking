@@ -16,7 +16,7 @@ Hướng dẫn này dùng Docker cloud build, GitHub và Supabase Main hiện h�
 | Dockerfile Path | `Dockerfile` |
 | Docker Build Context | `.` |
 | Docker Command | để trống; Dockerfile đã dùng entrypoint |
-| Health Check Path | `/health` |
+| Health Check Path | `/api/v1/health` |
 | Instance | `Free` để thử, `Starter` để demo ổn định hơn |
 
 `Dockerfile` nằm ở thư mục gốc và COPY source tương ứng với build context `.`. Không đặt Root Directory `src/backend`; không đặt Dockerfile path là `src/backend/Dockerfile`.
@@ -29,17 +29,17 @@ Tại PowerShell:
 git status --short
 git fetch origin
 git status -sb
-# Chỉ stage hai file của bản sửa autoload:
-git add Dockerfile src/docs/guides/RENDER.md
+# Stage các file runtime, test và hướng dẫn đã rà soát:
+git add Dockerfile src/backend/config/bootstrap.php src/backend/controllers/HealthController.php src/backend/public/index.php src/backend/routes/api.php src/backend/bin/smoke.php src/backend/tests/Unit/EnvTest.php src/backend/tests/Unit/BootstrapFailureTest.php src/backend/tests/Unit/HealthRouteTest.php src/backend/tests/Unit/ProductionConfigTest.php src/docs/guides/RENDER.md
 git diff --cached --check
-git commit -m "Fix Composer autoload in Render image"
+git commit -m "Fix Render API startup and health checks"
 git push origin main
 git ls-remote origin refs/heads/main
 ```
 
 Kết quả mong đợi:
 
-- Commit chứa sửa Docker autoload và hướng dẫn redeploy; không stage `.env` hoặc thay đổi khác ngoài phạm vi.
+- Commit chứa sửa runtime/health-check, test và hướng dẫn deploy; không stage `.env` hoặc thay đổi khác ngoài phạm vi.
 - Trước khi commit, xác nhận đang ở nhánh `main` và không có commit remote chưa có ở local; nếu nhánh bị lệch, đồng bộ trước, không force-push.
 - Lệnh `git ls-remote` cuối trả về hash commit mới nhất của `refs/heads/main` trên GitHub.
 - Không có `.env`, `.env.render`, OAuth JSON, token, dump hay log trong danh sách commit.
@@ -61,7 +61,7 @@ Không upload `.env.render`, dù dự án hiện có chỉ là tệp cục bộ 
 3. Chọn nhánh `main`.
 4. Nhập đúng bảng cấu hình ở mục 1.
 5. Chọn runtime Docker; không chọn Native PHP.
-6. Health Check Path nhập `/health`.
+6. Health Check Path nhập `/api/v1/health`.
 7. Instance Type: Free để kiểm thử hoặc Starter để trình demo.
 
 Tại **Advanced**:
@@ -105,6 +105,8 @@ Mở Render service → **Environment** → **Add Environment Variable**:
 
 Không nhập secret trong giao diện public, README, Dockerfile hoặc tài liệu.
 
+Backend lấy các biến Render bằng `getenv()`; tệp backend `.env` chỉ dùng cho local và không cần có trong image. `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_SSLMODE`, `MAIN_TARGET_FINGERPRINT` phải cùng trỏ tới Supabase Main đã duyệt. Không đưa frontend `.env` (chỉ chứa `API_BASE_URL`) vào cấu hình backend.
+
 Lấy fingerprint cục bộ mà không in secret:
 
 ```powershell
@@ -120,7 +122,7 @@ Copy chỉ trường `targetSha256` vào `MAIN_TARGET_FINGERPRINT`. Đây là fi
 3. Tìm dòng PHP 8.2, Composer install và Apache startup.
 4. Sau build, mở **Runtime** và chờ service trạng thái `Live`.
 
-Image đang chạy tạo Composer autoloader authoritative **trước khi** chép mã PHP backend vào image. Classmap vì thế thiếu `App\Config\Env`, khiến entry point dừng bằng fatal error nhưng Apache vẫn trả HTTP 200 HTML. Dockerfile hiện chạy lại `composer dump-autoload --classmap-authoritative` sau khi source đã được chép; log build phải hiện `Generating optimized autoload files (authoritative)`.
+Image cũ tạo Composer autoloader authoritative trước khi chép mã PHP backend vào image. Classmap vì thế có thể thiếu `App\Config\Env`. Dockerfile hiện giữ PSR-4 fallback, làm mới optimized autoloader sau khi chép source và bật PHP error logging an toàn tới stderr. Mọi lỗi bootstrap trả JSON tổng quát; chẩn đoán chỉ ghi exception class, tên file và dòng vào Render logs, không ghi exception message hay giá trị biến môi trường.
 
 Nếu build lỗi Composer:
 
@@ -138,7 +140,7 @@ Nếu Apache báo port/VirtualHost:
 
 - Redeploy sau khi xóa build cache.
 - Kiểm tra `Dockerfile` copy `src/backend/docker/start.sh` và `apache.conf`.
-- Nếu build log chưa có bước tạo autoload sau `COPY src/backend/`, commit chưa được deploy.
+- Nếu build log chưa có bước tạo optimized autoload sau `COPY src/backend/`, commit chưa được deploy.
 
 ## 6. Xóa cache khi cần
 
@@ -155,6 +157,7 @@ Cache không làm mất biến môi trường. Sau deploy, kiểm tra lại toà
 Render cung cấp URL dạng `https://<tên-service>.onrender.com`. Kiểm tra:
 
 ```text
+GET https://<tên-service>.onrender.com/api/v1/health
 GET https://<tên-service>.onrender.com/health
 GET https://<tên-service>.onrender.com/api/v1
 GET https://<tên-service>.onrender.com/api/v1/movies?status=NOW_SHOWING&pageSize=6
@@ -166,7 +169,7 @@ GET https://<tên-service>.onrender.com/api/v1/screenings
 Kết quả mong đợi:
 
 - Mọi endpoint trả `Content-Type: application/json; charset=utf-8`, không phải HTML/PHP fatal.
-- `/health`: HTTP `200`, `data.status=ok`, `data.database.status=ok`.
+- `/api/v1/health` và `/health`: HTTP `200`, `data.status=ok`, `data.database.status=ok`; endpoint kiểm tra database thật qua Session Pooler.
 - `/api/v1`: HTTP `200` với envelope `data`.
 - Movies, provinces, cinemas và screenings: HTTP `200` hoặc lỗi nghiệp vụ JSON đúng envelope.
 - Đăng ký thử không hợp lệ phải trả lỗi JSON validation. Không gửi đăng ký hợp lệ cho đến khi đã chọn email kiểm thử có quyền sử dụng.
@@ -227,7 +230,8 @@ Nếu frontend báo lỗi API, kiểm tra `API_BASE_URL`, HTTPS, Render logs và
 | `TLS/SSL required` | Thiếu `DB_SSLMODE=require` | Thêm biến và redeploy |
 | `MAIN_TARGET_FINGERPRINT mismatch` | Host/port/user/database sai | Chạy db-inspect local, copy lại targetSha256 |
 | `Health 503` | API chạy nhưng DB chưa kết nối | Xem Runtime log và kiểm tra DB vars |
-| API HTTP 200 nhưng Content-Type HTML, `Class App\Config\Env not found` | Composer classmap được tạo trước khi source vào image | Deploy Dockerfile có bước `composer dump-autoload` sau `COPY src/backend/`; kiểm tra build log |
+| JSON `INTERNAL_ERROR` kèm RuntimeException trong Render logs | Lỗi khởi tạo cấu hình hoặc dependency | Dùng `requestId`, exception class, file và dòng trong log; kiểm tra DB env/fingerprint, không thêm `.env` vào image |
+| API HTTP 200 nhưng Content-Type HTML, `Class App\Config\Env not found` | Image đang phục vụ chưa có PSR-4 source/autoloader mới | Xác nhận commit Dockerfile mới đã deploy và build log có bước optimized autoload sau `COPY src/backend/` |
 | `Gmail invalid_grant` | Refresh token hết hạn/thu hồi | Tạo credential/OAuth mới và cập nhật Render |
 | `502/timeout` | Instance ngủ/cold start | Chờ warm-up hoặc dùng Starter |
 

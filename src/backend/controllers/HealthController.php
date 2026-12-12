@@ -36,10 +36,14 @@ final class HealthController
             $status = 'ok';
             $httpStatus = 200;
         } catch (Throwable $exception) {
-            $this->logger->error('health_database_unavailable', [
+            $diagnostic = [
                 'requestId' => $request->requestId(),
                 'exception' => $exception::class,
-            ]);
+                'file' => basename($exception->getFile()),
+                'line' => $exception->getLine(),
+            ];
+            $this->logger->error('health_database_unavailable', $diagnostic);
+            error_log('cinema-api: health_database_unavailable ' . json_encode($diagnostic, JSON_UNESCAPED_SLASHES));
             $databaseStatus = [
                 'status' => 'down',
                 'latencyMs' => round((hrtime(true) - $started) / 1_000_000, 2),

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-putenv('APP_ENV=test');
+putenv('APP_ENV=base');
 
 $publicDirectory = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'public';
 $port = 8099;
@@ -46,10 +46,10 @@ try {
     /**
      * @return array{status: int, body: string, headers: array<string, string>}
      */
-    $request = static function (string $method, string $path) use ($port): array {
+    $request = static function (string $method, string $path, ?array $body = null) use ($port): array {
         $headers = [];
         $curl = curl_init('http://127.0.0.1:' . $port . $path);
-        curl_setopt_array($curl, [
+        $options = [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_CUSTOMREQUEST => $method,
             CURLOPT_TIMEOUT => 10,
@@ -61,7 +61,12 @@ try {
 
                 return strlen($line);
             },
-        ]);
+        ];
+        if ($body !== null) {
+            $options[CURLOPT_HTTPHEADER] = ['Content-Type: application/json', 'Accept: application/json'];
+            $options[CURLOPT_POSTFIELDS] = json_encode($body, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        }
+        curl_setopt_array($curl, $options);
         $body = curl_exec($curl);
         $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
         $error = curl_error($curl);
@@ -86,12 +91,72 @@ try {
     };
 
     $checks[] = static function () use ($request): array {
+        $response = $request('GET', '/api/v1/health');
+        $json = json_decode($response['body'], true);
+        $ok = $response['status'] === 200
+            && is_array($json)
+            && ($json['data']['status'] ?? null) === 'ok'
+            && ($json['data']['database']['status'] ?? null) === 'ok';
+
+        return ['GET /api/v1/health trả 200 và database ok', $ok, $response['status'] . ' ' . $response['body']];
+    };
+
+    $checks[] = static function () use ($request): array {
         $response = $request('GET', '/api/v1');
         $json = json_decode($response['body'], true);
         $ok = $response['status'] === 200 && ($json['data']['basePath'] ?? null) === '/api/v1';
 
         return ['GET /api/v1 trả thông tin API', $ok, $response['status'] . ' ' . $response['body']];
     };
+
+    foreach ([
+        '/api/v1/movies?pageSize=6',
+        '/api/v1/provinces',
+        '/api/v1/cinemas',
+        '/api/v1/screenings',
+    ] as $path) {
+        $checks[] = static function () use ($request, $path): array {
+            $response = $request('GET', $path);
+            $json = json_decode($response['body'], true);
+            $ok = $response['status'] === 200
+                && str_starts_with(strtolower($response['headers']['content-type'] ?? ''), 'application/json')
+                && is_array($json)
+                && array_key_exists('data', $json);
+
+            return [$path . ' trả JSON theo envelope', $ok, $response['status'] . ' ' . $response['body']];
+        };
+    }
+
+    foreach ([
+        ['POST', '/api/v1/auth/register'],
+        ['POST', '/api/v1/auth/login'],
+    ] as [$method, $path]) {
+        $checks[] = static function () use ($request, $method, $path): array {
+            $response = $request($method, $path, []);
+            $json = json_decode($response['body'], true);
+            $ok = $response['status'] === 400
+                && ($json['error']['code'] ?? null) === 'VALIDATION_ERROR';
+
+            return [$method . ' ' . $path . ' từ chối payload rỗng bằng JSON validation', $ok, $response['status'] . ' ' . $response['body']];
+        };
+    }
+
+    foreach ([
+        ['GET', '/api/v1/me/bookings'],
+        ['GET', '/api/v1/me/tickets'],
+        ['POST', '/api/v1/seat-holds'],
+        ['POST', '/api/v1/bookings'],
+        ['POST', '/api/v1/bookings/00000000-0000-4000-8000-000000000000/payment'],
+    ] as [$method, $path]) {
+        $checks[] = static function () use ($request, $method, $path): array {
+            $response = $request($method, $path, $method === 'POST' ? [] : null);
+            $json = json_decode($response['body'], true);
+            $ok = $response['status'] === 401
+                && ($json['error']['code'] ?? null) === 'UNAUTHENTICATED';
+
+            return [$method . ' ' . $path . ' yêu cầu Bearer token', $ok, $response['status'] . ' ' . $response['body']];
+        };
+    }
 
     $checks[] = static function () use ($request): array {
         $response = $request('GET', '/api/v1/khong-ton-tai');

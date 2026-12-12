@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+error_reporting(E_ALL);
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+
 $basePath = dirname(__DIR__);
 
 $autoload = $basePath . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR . 'autoload.php';
@@ -39,8 +43,5 @@ if (is_file($autoload)) {
 $config = require $basePath . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'config.php';
 
 date_default_timezone_set($config['app']['timezone']);
-error_reporting(E_ALL);
-ini_set('display_errors', '0');
-ini_set('log_errors', '0');
 
 return $config;
